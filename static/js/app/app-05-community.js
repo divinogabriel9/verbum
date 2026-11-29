@@ -903,7 +903,13 @@
           e.preventDefault();
           e.stopPropagation();
           const slotKey = lyricsPreview.getAttribute("data-mass-song-lyrics-preview");
-          if (slotKey && typeof openMassSongPreview === "function") openMassSongPreview(slotKey);
+          if (slotKey) {
+            if (typeof openMassSongLyricsForSlot === "function") {
+              void openMassSongLyricsForSlot(slotKey);
+            } else if (typeof openMassSongPreview === "function") {
+              openMassSongPreview(slotKey);
+            }
+          }
           return;
         }
         const audioBtn = e.target.closest(".mass-song-audio-btn[data-mass-song-audio]");

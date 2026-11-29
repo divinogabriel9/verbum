@@ -790,14 +790,21 @@
       ],
       "added_at": "2026-11-28T02:32:24.413271+00:00",
       "language": "English",
-      "updated_at": "2026-11-28T02:32:24.413271+00:00",
+      "updated_at": "2026-11-28T23:33:09.633180+00:00",
       "gospel_moods": [
         "triumphant",
         "solemn",
         "mercy",
         "journey",
         "reverent"
-      ]
+      ],
+      "audio_media": {
+        "basename": "yt:7xtpJ4Q_Q-4",
+        "display_name": "O Come O Come Emmanuel",
+        "source": "youtube",
+        "youtube_id": "7xtpJ4Q_Q-4",
+        "youtube_url": "https://www.youtube.com/watch?v=7xtpJ4Q_Q-4"
+      }
     }
   ],
   "offertory": [
@@ -1316,11 +1323,28 @@
       ],
       "added_at": "2026-07-24T17:02:49.791434+00:00",
       "language": "Tagalog",
-      "updated_at": "2026-07-24T17:02:49.791434+00:00",
+      "updated_at": "2026-11-28T23:32:44.709932+00:00",
       "gospel_moods": [
         "reverent",
         "solemn"
-      ]
+      ],
+      "audio_media": {
+        "basename": "yt:woL_-AX43VQ",
+        "display_name": "Alay Namin",
+        "source": "youtube",
+        "youtube_id": "woL_-AX43VQ",
+        "youtube_url": "https://www.youtube.com/watch?v=woL_-AX43VQ"
+      },
+      "audio_preview": {
+        "basename": "preview_offertory_alay_namin_10.mp3",
+        "display_name": "Alay Namin · 10s",
+        "duration_sec": 10,
+        "start_sec": 8.18,
+        "source": "preview",
+        "method": "words",
+        "youtube_id": "woL_-AX43VQ",
+        "youtube_url": "https://www.youtube.com/watch?v=woL_-AX43VQ"
+      }
     },
     {
       "id": "mula_sa_yo",
@@ -2519,10 +2543,27 @@
       ],
       "added_at": "2026-11-28T02:35:07.799724+00:00",
       "language": "English",
-      "updated_at": "2026-11-28T02:35:07.799724+00:00",
+      "updated_at": "2026-11-28T23:30:08.994793+00:00",
       "gospel_moods": [
         "triumphant"
-      ]
+      ],
+      "audio_media": {
+        "basename": "yt:YvbzO1JkT6Q",
+        "display_name": "Hangad Simeon's Canticle",
+        "source": "youtube",
+        "youtube_id": "YvbzO1JkT6Q",
+        "youtube_url": "https://www.youtube.com/watch?v=YvbzO1JkT6Q"
+      },
+      "audio_preview": {
+        "basename": "preview_communion_hangad_simeon_s_canticle_10.mp3",
+        "display_name": "Hangad Simeon's Canticle · 10s",
+        "duration_sec": 10,
+        "start_sec": 22.88,
+        "source": "preview",
+        "method": "chorus",
+        "youtube_id": "YvbzO1JkT6Q",
+        "youtube_url": "https://www.youtube.com/watch?v=YvbzO1JkT6Q"
+      }
     },
     {
       "id": "the_face_of_god",
@@ -2535,10 +2576,27 @@
       ],
       "added_at": "2026-11-28T02:36:41.664814+00:00",
       "language": "English",
-      "updated_at": "2026-11-28T02:36:41.664814+00:00",
+      "updated_at": "2026-11-28T23:31:36.582900+00:00",
       "gospel_moods": [
         "solemn"
-      ]
+      ],
+      "audio_media": {
+        "basename": "yt:We0sXJBWQ70",
+        "display_name": "The Face Of God",
+        "source": "youtube",
+        "youtube_id": "We0sXJBWQ70",
+        "youtube_url": "https://www.youtube.com/watch?v=We0sXJBWQ70"
+      },
+      "audio_preview": {
+        "basename": "preview_communion_the_face_of_god_10.mp3",
+        "display_name": "The Face Of God · 10s",
+        "duration_sec": 10,
+        "start_sec": 3.2,
+        "source": "preview",
+        "method": "chorus",
+        "youtube_id": "We0sXJBWQ70",
+        "youtube_url": "https://www.youtube.com/watch?v=We0sXJBWQ70"
+      }
     }
   ],
   "recessional": [

@@ -4532,23 +4532,77 @@
       refreshMassMediaPickLyricsUi();
     }
 
+    function renderMassSongLyricsPaperHtml(lyricsText) {
+      const raw = String(lyricsText || "").replace(/\r\n?/g, "\n").trim();
+      if (!raw) {
+        return "<p class=\"mass-lyrics-sheet__empty\">No lyrics saved for this song.</p>";
+      }
+      const blocks = raw.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+      const labelRe = /^\[([^\]]+)\]$/;
+      const inlineLabelRe = /^(chorus|refrain|koro|verse\s*\d*|stanza\s*\d*|bridge|pre-chorus|coda|outro|intro|ending|response)\s*:?\s*$/i;
+      let nextIsChorus = false;
+      return blocks.map((block) => {
+        const lines = block.split("\n").map((ln) => ln.trim()).filter(Boolean);
+        if (!lines.length) return "";
+        let label = "";
+        let bodyLines = lines;
+        const first = lines[0];
+        const mBracket = first.match(labelRe);
+        if (mBracket) {
+          label = mBracket[1].trim();
+          bodyLines = lines.slice(1);
+        } else if (inlineLabelRe.test(first) && lines.length > 1) {
+          label = first.replace(/:$/, "").trim();
+          bodyLines = lines.slice(1);
+        }
+        if (label && !bodyLines.length) {
+          nextIsChorus = /chorus|refrain|koro/i.test(label);
+          return "<p class=\"mass-lyrics-sheet__label\">" + escapeHtml(label) + "</p>";
+        }
+        const isChorus = (label && /chorus|refrain|koro/i.test(label)) || (!label && nextIsChorus);
+        nextIsChorus = false;
+        const labelHtml = label
+          ? "<p class=\"mass-lyrics-sheet__label\">" + escapeHtml(label) + "</p>"
+          : "";
+        const textHtml = bodyLines.map((ln) => escapeHtml(ln)).join("<br>");
+        return (
+          "<div class=\"mass-lyrics-sheet__stanza" + (isChorus ? " is-chorus" : "") + "\">" +
+            labelHtml +
+            "<p class=\"mass-lyrics-sheet__lines\">" + textHtml + "</p>" +
+          "</div>"
+        );
+      }).join("");
+    }
+
     function openMassSongLyricsModal(opts) {
       const options = opts || {};
       const modal = $("mass-song-lyrics-modal");
+      const kickerEl = $("mass-song-lyrics-kicker");
       const titleEl = $("mass-song-lyrics-title");
       const metaEl = $("mass-song-lyrics-meta");
       const bodyEl = $("mass-song-lyrics-body");
       const statusEl = $("mass-song-lyrics-status");
       if (!modal || !bodyEl) return;
+      const kicker = String(options.kicker || "").trim();
       const title = String(options.title || "Lyrics").trim() || "Lyrics";
       const language = String(options.language || "").trim();
       const author = String(options.author || "").trim();
       const lyrics = String(options.lyrics || "").trim();
+      const loading = options.loading === true;
+      if (kickerEl) {
+        if (kicker) {
+          kickerEl.hidden = false;
+          kickerEl.textContent = kicker;
+        } else {
+          kickerEl.hidden = true;
+          kickerEl.textContent = "";
+        }
+      }
       if (titleEl) titleEl.textContent = title;
       if (metaEl) {
         const bits = [];
         if (language) bits.push(language);
-        if (author) bits.push("Author: " + author);
+        if (author) bits.push(author);
         if (bits.length) {
           metaEl.hidden = false;
           metaEl.textContent = bits.join(" · ");
@@ -4557,7 +4611,12 @@
           metaEl.textContent = "";
         }
       }
-      bodyEl.textContent = lyrics || "No lyrics saved for this song.";
+      if (loading) {
+        bodyEl.innerHTML = "<p class=\"mass-lyrics-sheet__loading\">Loading lyrics…</p>";
+      } else {
+        bodyEl.innerHTML = renderMassSongLyricsPaperHtml(lyrics);
+      }
+      bodyEl.scrollTop = 0;
       if (statusEl) statusEl.hidden = true;
       modal.setAttribute("data-open", "true");
       modal.setAttribute("aria-hidden", "false");
@@ -4569,7 +4628,7 @@
       modal.setAttribute("data-open", "false");
       modal.setAttribute("aria-hidden", "true");
       const bodyEl = $("mass-song-lyrics-body");
-      if (bodyEl) bodyEl.textContent = "";
+      if (bodyEl) bodyEl.innerHTML = "";
     }
 
     async function openMassSongLyricsForSlot(slotKey) {
@@ -4579,6 +4638,12 @@
         if (typeof notify === "function") notify("Choose a song first.", "warn");
         return;
       }
+      const slotDef = typeof lyricSongSlots !== "undefined" && Array.isArray(lyricSongSlots)
+        ? lyricSongSlots.find((s) => s.key === key)
+        : null;
+      const kicker = typeof massSongSlotShortLabel === "function"
+        ? massSongSlotShortLabel(key, slotDef && slotDef.label)
+        : key;
       const btn = $("mw-media-pick-view-lyrics");
       const statusEl = $("mass-song-lyrics-status");
       const bodyEl = $("mass-song-lyrics-body");
@@ -4586,18 +4651,27 @@
         btn.disabled = true;
         btn.textContent = "Loading…";
       }
+      openMassSongLyricsModal({
+        kicker: kicker,
+        title: (assigned.row && assigned.row.title) || "Lyrics",
+        language: (assigned.row && assigned.row.language) || "",
+        author: (assigned.row && assigned.row.author) || "",
+        loading: true,
+      });
       try {
         const data = await fetchSongDetail(assigned.section, assigned.id);
         const song = (data && data.song) || {};
         const lyrics = String(song.lyrics || "").trim();
         if (!lyrics) {
+          closeMassSongLyricsModal();
           if (typeof notify === "function") notify("No lyrics saved for this song.", "warn");
           return;
         }
         openMassSongLyricsModal({
+          kicker: kicker,
           title: song.title || (assigned.row && assigned.row.title) || "Lyrics",
-          author: song.author || "",
-          language: song.language || "",
+          author: song.author || (assigned.row && assigned.row.author) || "",
+          language: song.language || (assigned.row && assigned.row.language) || "",
           lyrics: lyrics,
         });
       } catch (err) {
@@ -4608,7 +4682,7 @@
         } else if (typeof notify === "function") {
           notify(err.message || "Could not load lyrics.", "error");
         }
-        if (bodyEl) bodyEl.textContent = "";
+        if (bodyEl) bodyEl.innerHTML = "";
       } finally {
         if (btn) {
           btn.disabled = false;

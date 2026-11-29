@@ -252,7 +252,12 @@
         /* Above song Edit Details (.ui-overlay z-index 60) when previewing from Song Composer */
         #mw-preview-modal { z-index: 140; }
         #song-media-preview-modal { z-index: 160; }
-        #mass-song-lyrics-modal { z-index: 150; }
+        #mass-song-lyrics-modal {
+          z-index: 150;
+          background: rgba(16, 13, 10, 0.56);
+          backdrop-filter: blur(4px);
+          -webkit-backdrop-filter: blur(4px);
+        }
         .mw-media-pick-card.is-lyrics-access-only .mw-media-pick-tabs,
         .mw-media-pick-card.is-lyrics-access-only .mw-media-pick-pane {
           display: none !important;
@@ -260,8 +265,161 @@
         .mw-media-pick-card.is-lyrics-access-only .mw-media-pick-clear {
           display: none !important;
         }
-        .mass-song-lyrics-card .sa-song-lyrics-body {
-          max-height: min(62vh, 560px);
+        /* Printed hymn-sheet paper design for Music Ministry lyrics preview */
+        #mass-song-lyrics-modal .mass-lyrics-paper {
+          position: relative;
+          width: min(600px, 94vw);
+          max-height: min(90vh, 840px);
+          padding: 0;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          border-radius: 4px;
+          border: 1px solid rgba(132, 112, 84, 0.34);
+          background-color: #fbf7ee;
+          background-image:
+            radial-gradient(ellipse at 20% 0%, rgba(255, 253, 248, 0.9) 0%, rgba(246, 239, 224, 0.55) 65%, rgba(238, 228, 209, 0.5) 100%);
+          color: #261f18;
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.85),
+            inset 0 0 28px rgba(154, 128, 92, 0.09),
+            0 1px 0 #e7dfd0,
+            0 5px 0 -1px #f6f0e3,
+            0 6px 0 -1px rgba(132, 112, 84, 0.24),
+            0 26px 60px rgba(10, 8, 6, 0.38),
+            0 6px 18px rgba(10, 8, 6, 0.16);
+        }
+        .mass-lyrics-paper__x {
+          position: absolute;
+          top: 12px;
+          right: 12px;
+          z-index: 2;
+          width: 34px;
+          height: 34px;
+          padding: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid transparent;
+          border-radius: 50%;
+          background: transparent;
+          color: #6f5f4c;
+          cursor: pointer;
+          transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .mass-lyrics-paper__x:hover {
+          background: rgba(132, 112, 84, 0.12);
+          border-color: rgba(132, 112, 84, 0.24);
+          color: #211a13;
+        }
+        .mass-lyrics-paper__x:focus-visible {
+          outline: 2px solid #8c6d46;
+          outline-offset: 2px;
+        }
+        .mass-lyrics-paper__head {
+          padding: 26px 48px 16px;
+          text-align: center;
+          border-bottom: 1px solid rgba(126, 104, 76, 0.28);
+          position: relative;
+        }
+        .mass-lyrics-paper__head::after {
+          content: "";
+          position: absolute;
+          left: 34px;
+          right: 34px;
+          bottom: 3px;
+          height: 1px;
+          background: rgba(126, 104, 76, 0.16);
+        }
+        .mass-lyrics-paper__kicker {
+          margin: 0 0 6px;
+          font-size: 0.72rem;
+          font-weight: 600;
+          letter-spacing: 0.18em;
+          text-transform: uppercase;
+          color: #856f52;
+        }
+        #mass-song-lyrics-modal .mass-lyrics-paper__title {
+          margin: 0;
+          font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+          font-size: clamp(1.28rem, 2.5vw, 1.62rem);
+          font-weight: 600;
+          line-height: 1.25;
+          letter-spacing: -0.01em;
+          color: #211a13;
+        }
+        #mass-song-lyrics-modal .mass-lyrics-paper__meta {
+          margin: 7px 0 0;
+          font-family: Georgia, "Palatino Linotype", serif;
+          font-style: italic;
+          font-size: 0.86rem;
+          color: #6f5f4c;
+        }
+        #mass-song-lyrics-modal .mass-lyrics-paper__body {
+          flex: 1 1 auto;
+          min-height: 120px;
+          max-height: none;
+          margin: 0;
+          padding: 22px 38px 26px;
+          border: 0;
+          border-radius: 0;
+          background: transparent;
+          background-image: repeating-linear-gradient(
+            to bottom,
+            transparent 0,
+            transparent 28px,
+            rgba(136, 114, 84, 0.075) 28px,
+            rgba(136, 114, 84, 0.075) 29px
+          );
+          background-attachment: local;
+          overflow-y: auto;
+          font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+          font-size: 1.03rem;
+          line-height: 1.75;
+          color: #29221a;
+          white-space: normal;
+          text-align: left;
+          user-select: text;
+        }
+        .mass-lyrics-sheet__stanza {
+          margin: 0 0 20px;
+        }
+        .mass-lyrics-sheet__stanza:last-child {
+          margin-bottom: 0;
+        }
+        .mass-lyrics-sheet__stanza.is-chorus {
+          padding-left: 16px;
+          border-left: 2px solid rgba(148, 112, 66, 0.42);
+          font-style: italic;
+          color: #1f1811;
+        }
+        .mass-lyrics-sheet__label {
+          margin: 0 0 4px;
+          font-family: inherit;
+          font-style: normal;
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: #8c6d46;
+        }
+        .mass-lyrics-sheet__lines {
+          margin: 0;
+        }
+        .mass-lyrics-sheet__loading,
+        .mass-lyrics-sheet__empty {
+          margin: 24px 0;
+          text-align: center;
+          font-style: italic;
+          color: #7c6c58;
+        }
+        .mass-lyrics-paper__status {
+          margin: 0 28px 16px;
+        }
+        @media (max-width: 600px) {
+          .mass-lyrics-paper__head { padding: 22px 44px 14px; }
+          .mass-lyrics-paper__head::after { left: 20px; right: 20px; }
+          #mass-song-lyrics-modal .mass-lyrics-paper__body { padding: 18px 22px 26px; font-size: 0.98rem; }
         }
         #song-media-preview-modal .song-media-preview-modal__card { width: min(720px, 94vw); position: relative; }
         #song-media-preview-modal .song-media-preview-modal__head {
