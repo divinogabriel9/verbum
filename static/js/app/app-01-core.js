@@ -2987,6 +2987,32 @@
       return { width: w, height: Math.round((w * 9) / 16) };
     }
 
+    function composerYouTubeDockBottomRightTarget(preferredWidth) {
+      const size = clampComposerYouTubeDockSize(
+        preferredWidth != null ? preferredWidth : Math.min(300, window.innerWidth - 24)
+      );
+      const pad = 12;
+      const body = document.body;
+      const hasBottomNav = !!(
+        body &&
+        (body.classList.contains("has-bottom-nav") ||
+          body.classList.contains("mobile-chrome-tabs") ||
+          body.classList.contains("mobile-top-nav"))
+      );
+      // Match .composer-yt-dock CSS resting clearance above bottom chrome / nav.
+      let bottomOffset = 88;
+      if (hasBottomNav) {
+        const raw = getComputedStyle(document.documentElement)
+          .getPropertyValue("--app-bottom-nav-offset")
+          .trim();
+        const navOffset = parseFloat(raw);
+        bottomOffset += Number.isFinite(navOffset) && navOffset > 0 ? navOffset : 56;
+      }
+      const left = Math.max(pad, Math.round(window.innerWidth - size.width - pad));
+      const top = Math.max(pad, Math.round(window.innerHeight - size.height - bottomOffset));
+      return { width: size.width, height: size.height, left: left, top: top };
+    }
+
     function applyComposerYouTubeDockSize(width, anchorLeft, anchorTop) {
       const dock = $("composer-youtube-dock");
       if (!dock) return null;
@@ -3226,9 +3252,10 @@
 
       const fromEl = wrap && !wrap.hidden ? wrap : (m && m.querySelector(".song-media-preview-modal__card"));
       const fromRect = fromEl ? fromEl.getBoundingClientRect() : null;
-      const targetSize = clampComposerYouTubeDockSize(Math.min(300, window.innerWidth - 24));
-      const targetLeft = Math.round((window.innerWidth - targetSize.width) / 2);
-      const targetTop = Math.round((window.innerHeight - targetSize.height) / 2);
+      const target = composerYouTubeDockBottomRightTarget(Math.min(300, window.innerWidth - 24));
+      const targetSize = { width: target.width, height: target.height };
+      const targetLeft = target.left;
+      const targetTop = target.top;
       const reduceMotion =
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -325,7 +325,7 @@ def _cached_hero_path(date: str, images_dir: Path) -> Optional[Path]:
 
 _PREVIEW_SECTIONS = ("entrance", "offertory", "communion", "recessional", "meditation")
 # Bump when default_song_selections semantics change (e.g. mood-only, no first-song).
-_PREVIEW_CACHE_VERSION = 3
+_PREVIEW_CACHE_VERSION = 4
 _PREVIEW_CACHE: dict[tuple, tuple[float, PreviewPayload]] = {}
 _PREVIEW_CACHE_TTL_S = 600.0
 _PREVIEW_INCOMPLETE_TTL_S = 15.0
@@ -414,7 +414,31 @@ def fetch_preview(
         by_sec = _empty_songs_by_section()
         default_picks: dict[str, str] = {}
     else:
-        by_sec_base = recommend_sections(season_key=season_key, per_section=7)
+        g_quote_preview = (preferred_slide_quote(base_quote) or "").strip()
+        mood_preview = {
+            "season": data.get("season") or season_key,
+            "title": data.get("title") or "",
+            "gospel_reference": data.get("gospel_reference") or "",
+            "gospel_text": gospel_text,
+            "gospel_quote": g_quote_preview,
+        }
+        from services.gospel_mood import infer_gospel_mood_key_from_preview
+
+        mood_key = infer_gospel_mood_key_from_preview(mood_preview)
+        gospel_blob = " ".join(
+            [
+                str(data.get("title") or ""),
+                str(data.get("gospel_reference") or ""),
+                g_quote_preview,
+                str(gospel_text or "")[:2500],
+            ]
+        )
+        by_sec_base = recommend_sections(
+            season_key=season_key,
+            per_section=7,
+            gospel_text=gospel_blob,
+            mood_key=mood_key,
+        )
         by_sec_web: dict[str, list[dict[str, Any]]] = {}
         web_enabled = song_web_fetch_enabled()
         if web_enabled:
@@ -430,14 +454,6 @@ def fetch_preview(
                 row["language"] = str(row.get("language") or "")
                 row["has_lyrics"] = bool(row.get("has_lyrics", False))
         by_sec = _merge_song_sections(by_sec_base, by_sec_web, cap=10)
-        g_quote_preview = (preferred_slide_quote(base_quote) or "").strip()
-        mood_preview = {
-            "season": data.get("season") or season_key,
-            "title": data.get("title") or "",
-            "gospel_reference": data.get("gospel_reference") or "",
-            "gospel_text": gospel_text,
-            "gospel_quote": g_quote_preview,
-        }
         default_picks = default_song_selections_for_preview(season_key, mood_preview)
     g_quote_preview = (preferred_slide_quote(base_quote) or "").strip()
     est_slides = 78 + min(12, len(sentences))

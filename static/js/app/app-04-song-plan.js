@@ -3653,6 +3653,7 @@
     var GOSPEL_MOOD_TIPS = {
       triumphant: "Joyful and triumphant — resurrection light and hope.",
       solemn: "Solemn and reflective — repentance and preparation.",
+      waiting: "Watchful waiting — Advent hope and preparation for the Lord.",
       mercy: "Gentle and compassionate — mercy and healing warmth.",
       journey: "Forward-moving — call to follow Christ and serve.",
       reverent: "Reverent and worshipful — sacred Sunday storytelling.",
@@ -3667,15 +3668,127 @@
     var massMoodPickExcludeIds = new Set();
     var GOSPEL_MOOD_RELATED = {
       triumphant: ["reverent"],
-      solemn: ["reverent", "mercy"],
+      solemn: ["reverent", "mercy", "waiting"],
+      waiting: ["solemn", "journey", "reverent"],
       mercy: ["solemn", "reverent"],
-      journey: ["reverent", "mercy"],
-      reverent: ["solemn", "journey"],
+      journey: ["reverent", "mercy", "waiting"],
+      reverent: ["solemn", "journey", "waiting"],
     };
+
+    var LITURGICAL_SEASON_BOOST = {
+      advent: ["advent", "emmanuel", "immanuel", "o come o come", "maranatha", "prepare the way", "halina", "balang araw", "come lord", "wait for the lord", "stay awake", "keep watch", "long expected", "people look east", "watchman", "promised one"],
+      lent: ["lent", "ashes", "forty days", "repent", "passion", "cross", "were you there", "sa krus", "pagsisisi"],
+      easter: ["easter", "alleluia", "hallelujah", "risen", "resurrection", "pagkabuhay", "nabuhay", "aleluia"],
+      christmas: ["christmas", "nativity", "silent night", "o holy night", "manger", "bethlehem", "pasko", "born today"],
+      pentecost: ["pentecost", "holy spirit", "espiritu santo", "come holy spirit"],
+      ordinary_time: ["disciples", "follow me", "kingdom", "shepherd", "mission", "here i am", "city of god"],
+    };
+    var LITURGICAL_SEASON_CLASH = {
+      advent: [["he is risen", 55], ["jesus christ is risen", 55], ["empty tomb", 45], ["silent night", 50], ["o holy night", 50], ["born today", 50], ["ashes", 45], ["ash wednesday", 50], ["were you there", 40], ["manger", 30]],
+      lent: [["he is risen", 55], ["alleluia", 50], ["hallelujah", 50], ["silent night", 45], ["born today", 45]],
+      easter: [["ashes", 50], ["silent night", 40], ["o come o come emmanuel", 35]],
+      christmas: [["he is risen", 50], ["ashes", 45]],
+      pentecost: [["silent night", 40], ["ashes", 35]],
+      ordinary_time: [["silent night", 35], ["born today", 35], ["o come o come emmanuel", 25]],
+    };
+
+    function normalizeLiturgicalSeasonKey(seasonKey) {
+      const sk = String(seasonKey || "").toLowerCase().replace(/\s+/g, "_").replace(/-/g, "_");
+      if (sk === "ordinary" || sk === "ot") return "ordinary_time";
+      if (sk === "xmas" || sk === "nativity") return "christmas";
+      return sk || "ordinary_time";
+    }
+
+    function previewSeasonKey(preview) {
+      if (!preview) return "ordinary_time";
+      const fromPreview = preview.season || (preview.liturgical_color && preview.liturgical_color.season) || "";
+      return normalizeLiturgicalSeasonKey(fromPreview);
+    }
+
+    function previewGospelBlob(preview) {
+      if (!preview) return "";
+      return [
+        preview.title || "",
+        preview.gospel_reference || "",
+        preview.gospel_quote || "",
+        (preview.gospel_text || "").slice(0, 2500),
+      ].join(" ").toLowerCase();
+    }
+
+    function songTitleAuthorBlob(row) {
+      return [row && row.title, row && row.author, Array.isArray(row && row.seasons) ? row.seasons.join(" ") : ""]
+        .join(" ")
+        .toLowerCase()
+        .replace(/_/g, " ");
+    }
+
+    function seasonTagScoreClient(row, seasonKey) {
+      const sk = normalizeLiturgicalSeasonKey(seasonKey);
+      const tags = (Array.isArray(row && row.seasons) ? row.seasons : ["all"]).map((s) => normalizeLiturgicalSeasonKey(s));
+      if (tags.indexOf(sk) >= 0) return 40;
+      if (tags.indexOf("all") >= 0) return 12;
+      if (sk === "advent" && tags.indexOf("christmas") >= 0) return 6;
+      if (sk === "christmas" && tags.indexOf("advent") >= 0) return 8;
+      return 0;
+    }
+
+    function seasonLyricScoreClient(row, seasonKey) {
+      const sk = normalizeLiturgicalSeasonKey(seasonKey);
+      const blob = songTitleAuthorBlob(row);
+      let score = 0;
+      const boosts = LITURGICAL_SEASON_BOOST[sk] || [];
+      let hits = 0;
+      boosts.forEach((kw) => { if (kw && blob.indexOf(kw) >= 0) hits += 1; });
+      if (hits) score += Math.min(36, hits * 8);
+      (LITURGICAL_SEASON_CLASH[sk] || []).forEach((pair) => {
+        if (pair[0] && blob.indexOf(pair[0]) >= 0) score -= pair[1];
+      });
+      if (sk === "advent" && /(alleluia|hallelujah|aleluia)/.test(blob) && /(risen|resurrection|easter|nabuhay|pagkabuhay)/.test(blob)) {
+        score -= 40;
+      }
+      return score;
+    }
+
+    function gospelOverlapScoreClient(row, gospelBlob) {
+      if (!gospelBlob) return 0;
+      const stop = { the:1, and:1, for:1, that:1, with:1, this:1, from:1, lord:1, god:1, jesus:1, christ:1, holy:1, verse:1, chorus:1 };
+      const tokens = function (text) {
+        const out = {};
+        const parts = String(text || "").toLowerCase().match(/[a-zA-Záéíóúñü']{4,}/g) || [];
+        parts.forEach((w) => {
+          const t = w.replace(/^'+|'+$/g, "");
+          if (!t || stop[t]) return;
+          out[t] = 1;
+        });
+        return out;
+      };
+      const g = tokens(gospelBlob);
+      const s = tokens(songTitleAuthorBlob(row));
+      let hits = 0;
+      Object.keys(g).forEach((k) => { if (s[k]) hits += 1; });
+      if (!hits) return 0;
+      return Math.min(28, 4 + hits * 3);
+    }
+
+    function liturgicalFitScoreClient(row, seasonKey, moodKey, gospelBlob) {
+      const tag = seasonTagScoreClient(row, seasonKey);
+      const lyric = seasonLyricScoreClient(row, seasonKey);
+      const gospel = gospelOverlapScoreClient(row, gospelBlob);
+      const moods = songGospelMoods(row);
+      const match = moodMatchScore(moods, moodKey);
+      const moodPts = match === 3 ? 18 : (match === 2 ? 8 : 0);
+      const lyrics = row && row.has_lyrics ? 3 : 0;
+      return {
+        total: tag + lyric + gospel + moodPts + lyrics,
+        match: match,
+        tag: tag,
+        lyric: lyric,
+      };
+    }
 
     function inferGospelMoodKey(preview) {
       if (!preview || !preview.ok) return null;
-      const seasonKey = String(preview.season || "").toLowerCase().replace(/\s+/g, "_");
+      const seasonKey = previewSeasonKey(preview);
       const blob = [
         preview.title,
         preview.gospel_reference,
@@ -3687,7 +3800,10 @@
       if (/\b(resurrection|risen|empty tomb|easter|alleluia|ascension|pentecost)\b/.test(blob) || ["easter", "pentecost"].includes(seasonKey)) {
         return "triumphant";
       }
-      if (["lent", "advent"].includes(seasonKey) || /\b(repent|fast|desert|temptation|passion|cross|suffer)\b/.test(blob)) {
+      if (seasonKey === "advent" || /\b(emmanuel|prepare the way|stay awake|keep watch|coming of the son|maranatha|wait for the lord)\b/.test(blob)) {
+        return "waiting";
+      }
+      if (seasonKey === "lent" || /\b(repent|fast|desert|temptation|passion|cross|suffer|ashes)\b/.test(blob)) {
         return "solemn";
       }
       if (/\b(heal|blind|lame|paralytic|mercy|forgiv|compassion|bless|comfort|weep|touch)\b/.test(blob)) {
@@ -3706,12 +3822,13 @@
 
     var COMPOSER_MOOD_KEYWORDS = {
       triumphant: ["alleluia", "hallelujah", "risen", "resurrection", "easter", "glory", "joyful", "joy to", "crown him", "triumph", "victory", "praise to the lord", "sing a new song", "rejoice", "hosanna", "lift high"],
-      solemn: ["repent", "passion", "cross", "forty days", "lent", "advent", "emmanuel", "prepare the way", "remember me", "save your people", "wait for the lord", "my song is love unknown", "ashes", "crucify", "suffer", "lament"],
+      solemn: ["repent", "passion", "cross", "forty days", "lent", "remember me", "save your people", "my song is love unknown", "ashes", "crucify", "suffer", "lament"],
+      waiting: ["advent", "emmanuel", "immanuel", "prepare the way", "wait for the lord", "maranatha", "halina", "balang araw", "come lord", "stay awake", "keep watch", "long expected", "o come o come", "people look east", "watchman"],
       mercy: ["mercy", "heal", "comfort", "forgiv", "compassion", "welcome", "afraid", "bread", "table", "hold your people", "tender", "bless", "grace", "wretch", "saved a", "loving kindness", "shepherd"],
       journey: ["here i am", "send me", "follow", "go tell", "city of god", "many parts", "disciples", "mission", "road", "pilgrim", "lead me", "walk with", "guide me", "onward"],
       reverent: ["holy", "adore", "worship", "praise", "sanctus", "blessed", "lord of", "almighty", "sacred", "behold", "king of kings"],
     };
-    var COMPOSER_MOOD_ORDER = ["triumphant", "solemn", "mercy", "journey", "reverent"];
+    var COMPOSER_MOOD_ORDER = ["triumphant", "solemn", "waiting", "mercy", "journey", "reverent"];
 
     function inferGospelMoodsFromText(title, author, lyrics) {
       const blob = [
@@ -3734,6 +3851,11 @@
     }
 
     function moodMatchScore(songMoods, moodKey) {
+      if (moodKey === "waiting") {
+        if (songMoods.includes("solemn") || songMoods.includes("journey") || songMoods.includes("waiting")) return 3;
+        if (songMoods.includes("reverent") || songMoods.includes("mercy")) return 2;
+        return 1;
+      }
       if (songMoods.includes(moodKey)) return 3;
       const related = GOSPEL_MOOD_RELATED[moodKey] || [];
       if (related.some((m) => songMoods.includes(m))) return 2;

@@ -89,7 +89,31 @@
         .mw-progress__item:not(:last-child)::after { content: ""; width: 26px; height: 2px; margin: 0 2px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), transparent); }
         @media (max-width: 760px) { .mw-progress__label { display: none; } }
         .mw-step-head { padding: 22px 24px 4px; }
+        .mw-step-head__eyebrow-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px 14px;
+          flex-wrap: wrap;
+        }
         .mw-step-head__eyebrow { font-size: var(--mw-type-eyebrow, 0.75rem); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0; }
+        .mw-step-head__reset {
+          flex: 0 0 auto;
+          margin: 0;
+          padding: 4px 10px;
+          min-height: 0;
+          font-size: 0.75rem;
+          font-weight: 600;
+          letter-spacing: 0.02em;
+          color: var(--muted);
+          border-color: color-mix(in srgb, var(--line) 85%, transparent);
+        }
+        .mw-step-head__reset[hidden] { display: none !important; }
+        .mw-step-head__reset:hover {
+          color: var(--ink);
+          border-color: color-mix(in srgb, var(--ink) 22%, var(--line));
+          background: color-mix(in srgb, var(--ink) 4%, transparent);
+        }
         .mw-step-head__title-row {
           display: flex;
           align-items: center;
@@ -3235,14 +3259,15 @@
 
         /* Mass Info — liturgical / parish context strip */
         body.mw-on .mw-mass-context {
+          --mw-mass-rail: var(--liturgical-accent, #2e7d4f);
           position: relative;
           display: block;
           margin-top: 20px;
           overflow: hidden;
           border-radius: 16px;
-          border: 1px solid color-mix(in srgb, #b42318 34%, transparent);
+          border: 1px solid color-mix(in srgb, var(--mw-mass-rail) 34%, transparent);
           background:
-            linear-gradient(165deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 38%, transparent 62%),
+            linear-gradient(165deg, color-mix(in srgb, var(--mw-mass-rail) 10%, #fff) 0%, rgba(255, 255, 255, 0.08) 38%, transparent 62%),
             var(--app-header-glass-bg, color-mix(in srgb, var(--surface-solid) 28%, transparent));
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.55),
@@ -3252,9 +3277,9 @@
           -webkit-backdrop-filter: blur(var(--app-header-glass-blur, 24px)) saturate(1.12);
         }
         html[data-theme="dark"] body.mw-on .mw-mass-context {
-          border-color: color-mix(in srgb, #f97066 32%, transparent);
+          border-color: color-mix(in srgb, var(--mw-mass-rail) 38%, transparent);
           background:
-            linear-gradient(165deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 40%, transparent 65%),
+            linear-gradient(165deg, color-mix(in srgb, var(--mw-mass-rail) 18%, transparent) 0%, rgba(255, 255, 255, 0.02) 40%, transparent 65%),
             var(--app-header-glass-bg, color-mix(in srgb, var(--bg-top) 32%, transparent));
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.1),
@@ -3343,7 +3368,7 @@
         }
         body.mw-on .mw-mass-context__chip--color {
           gap: 6px;
-          --mw-mass-rail: var(--liturgical-ordinary, #2e7d4f);
+          /* Inherit --mw-mass-rail from .mw-mass-context (season color). */
           border-color: color-mix(in srgb, var(--mw-mass-rail) 28%, transparent);
           background: color-mix(in srgb, var(--mw-mass-rail) 12%, var(--surface-solid));
           color: var(--ink);

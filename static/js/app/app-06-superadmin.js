@@ -3116,19 +3116,53 @@
       return "Year " + c;
     }
 
-    function applyLiturgicalColorBar(lc) {
-      const hex = (lc && lc.hex) ? String(lc.hex).trim() : "";
+    function liturgicalPillHex(preset, liturgicalColor) {
+      const raw = (liturgicalColor && liturgicalColor.hex)
+        ? String(liturgicalColor.hex).trim()
+        : "";
+      if (raw) {
+        const hex = raw.charAt(0) === "#" ? raw : ("#" + raw);
+        if (/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+      }
+      const name = String(
+        (liturgicalColor && liturgicalColor.color_name) || ""
+      ).toLowerCase();
+      if (name.indexOf("violet") >= 0 || name.indexOf("purple") >= 0) return "#5C3D8C";
+      if (name.indexOf("rose") >= 0 || name.indexOf("pink") >= 0) return "#C4598A";
+      if (name.indexOf("red") >= 0) return "#A10F0D";
+      if (name.indexOf("white") >= 0 || name.indexOf("gold") >= 0) return "#C9A227";
+      if (name.indexOf("green") >= 0) return "#166534";
+      const key = String(preset || "ordinary").toLowerCase();
+      const bySeason = {
+        advent: "#5C3D8C",
+        lent: "#5C3D8C",
+        christmas: "#C9A227",
+        easter: "#C9A227",
+        ordinary: "#166534",
+      };
+      return bySeason[key] || "#166534";
+    }
+
+    function applyLiturgicalColorBar(hex) {
       const bar = $("topbar-liturgical-color-bar");
       if (!bar) return;
-      bar.style.background = hex || "var(--liturgical-ordinary)";
+      bar.style.background = hex || "var(--liturgical-ordinary, #166534)";
     }
 
     function applyLiturgicalIndicatorStyle(preset, liturgicalColor) {
       const btn = $("liturgical-indicator-btn");
       if (!btn) return;
-      const isOrdinary = (preset || "ordinary") === "ordinary";
+      const key = String(preset || "ordinary").toLowerCase() || "ordinary";
+      const isOrdinary = key === "ordinary";
+      const pillHex = liturgicalPillHex(key, liturgicalColor);
       btn.classList.toggle("liturgical-indicator--ordinary", isOrdinary);
-      if (isOrdinary) applyLiturgicalColorBar(liturgicalColor);
+      btn.setAttribute("data-season-pill", key);
+      btn.style.setProperty("--liturgical-pill", pillHex);
+      applyLiturgicalColorBar(pillHex);
+      const accordion = $("notifications-liturgy-accordion");
+      if (accordion) accordion.style.setProperty("--liturgical-pill", pillHex);
+      const seasonLabel = $("notifications-accordion-season");
+      if (seasonLabel) seasonLabel.style.color = pillHex;
     }
 
     var WYD_2027_START_ISO = "2027-08-03";

@@ -419,10 +419,14 @@
 
         const divIn = $("flow-divider-poster");
         const annIn = $("flow-announcement-posters");
-        const hasUpload = !!(
-          (divIn && divIn.files && divIn.files[0]) ||
-          (annIn && annIn.files && annIn.files.length)
-        );
+        const earlyUploads = typeof window.getMassPosterUploadState === "function"
+          ? window.getMassPosterUploadState()
+          : { dividerBasename: "", announcementBasenames: [] };
+        const hasEarlyDivider = !!(earlyUploads && earlyUploads.dividerBasename);
+        const hasEarlyAnn = !!(earlyUploads && earlyUploads.announcementBasenames && earlyUploads.announcementBasenames.length);
+        const hasPendingDividerFile = !!(divIn && divIn.files && divIn.files[0]);
+        const hasPendingAnnFiles = !!(annIn && annIn.files && annIn.files.length);
+        const hasUpload = !!(hasEarlyDivider || hasEarlyAnn || hasPendingDividerFile || hasPendingAnnFiles);
         let genSteps = buildMassGenStepList({
           hasUpload,
           useAi: body.include_ai_mass_poster,
@@ -438,14 +442,14 @@
         advanceMassGenStep(1);
         advanceMassGenStep(2);
 
-        let divider_bn = null;
-        if (divIn && divIn.files && divIn.files[0]) {
+        let divider_bn = hasEarlyDivider ? String(earlyUploads.dividerBasename) : null;
+        if (!divider_bn && hasPendingDividerFile) {
           const uploadIdx = massGenStepIndex("Adding your artwork");
           advanceMassGenStep(uploadIdx >= 0 ? uploadIdx : 3, { message: "Adding your artwork…" });
           divider_bn = await uploadMassImage(divIn.files[0], "/api/upload/mass-divider");
         }
-        const ann_bns = [];
-        if (annIn && annIn.files && annIn.files.length) {
+        const ann_bns = hasEarlyAnn ? earlyUploads.announcementBasenames.slice() : [];
+        if (!ann_bns.length && hasPendingAnnFiles) {
           const uploadIdx = massGenStepIndex("Adding your artwork");
           if (uploadIdx >= 0) advanceMassGenStep(uploadIdx, { message: "Adding your artwork…" });
           for (let i = 0; i < annIn.files.length; i++) {

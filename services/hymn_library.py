@@ -95,49 +95,51 @@ def recommend_sections(
     *,
     season_key: str,
     per_section: int = 5,
+    gospel_text: str = "",
+    mood_key: str = "",
 ) -> dict[str, list[dict[str, Any]]]:
     """
     Return hymn suggestions per section (capped at ``per_section``) with id + title for UI.
-    Higher priority: season match, then ``all``, then remaining.
+    Ranked by liturgical fitness (season tags + lyric themes + optional Gospel overlap).
     """
+    from services.liturgical_song_fit import rank_songs_for_liturgy
+
     lib = load_library()
     out: dict[str, list[dict[str, Any]]] = {}
     cap = max(3, min(per_section, 20))
+    mk = (mood_key or "").strip().lower() or "reverent"
 
     for section in ("entrance", "offertory", "communion", "recessional"):
         items: list[dict[str, Any]] = [x for x in (lib.get(section) or []) if isinstance(x, dict)]
-        scored: list[tuple[int, int, int, dict[str, Any]]] = []
-        for idx, item in enumerate(items):
+        ranked = rank_songs_for_liturgy(
+            items,
+            season_key=season_key,
+            mood_key=mk,
+            gospel_text=gospel_text,
+            limit=cap,
+        )
+        picked: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for item, _fit in ranked:
             hid = str(item.get("id") or "").strip()
             title = str(item.get("title") or "").strip()
-            if not hid or not title:
+            if not hid or not title or hid in seen:
                 continue
-            pr = _priority(item, season_key)
-            has_lyrics = 1 if str(item.get("lyrics") or "").strip() else 0
-            scored.append(
-                (
-                    pr,
-                    has_lyrics,
-                    -idx,
-                    {
-                        "id": hid,
-                        "title": title,
-                        "author": str(item.get("author") or "").strip(),
-                        "source": "local",
-                        "language": str(item.get("language") or "English"),
-                        "has_lyrics": bool(has_lyrics),
-                        "gospel_moods": gospel_moods_for_song(item),
-                    },
-                )
+            seen.add(hid)
+            has_lyrics = bool(str(item.get("lyrics") or "").strip())
+            seasons = item.get("seasons") if isinstance(item.get("seasons"), list) else ["all"]
+            picked.append(
+                {
+                    "id": hid,
+                    "title": title,
+                    "author": str(item.get("author") or "").strip(),
+                    "source": "local",
+                    "language": str(item.get("language") or "English"),
+                    "has_lyrics": has_lyrics,
+                    "gospel_moods": gospel_moods_for_song(item),
+                    "seasons": [str(s) for s in seasons],
+                }
             )
-        scored.sort(key=lambda t: (t[0], t[1], t[2]), reverse=True)
-        seen: set[str] = set()
-        picked: list[dict[str, Any]] = []
-        for _pr, _hl, _ix, row in scored:
-            if row["id"] in seen:
-                continue
-            seen.add(row["id"])
-            picked.append(row)
             if len(picked) >= cap:
                 break
         out[section] = picked
@@ -151,44 +153,49 @@ def section_candidates(
     season_key: str,
     section: str,
     limit: int = 40,
+    gospel_text: str = "",
+    mood_key: str = "",
 ) -> list[dict[str, Any]]:
-    """Return a larger ranked pool for one section."""
+    """Return a larger ranked pool for one section (liturgical fitness)."""
+    from services.liturgical_song_fit import rank_songs_for_liturgy
+
     sec = (section or "").strip().lower()
     if sec not in ("entrance", "offertory", "communion", "recessional", "meditation"):
         return []
+    if sec == "meditation":
+        return []
     items: list[dict[str, Any]] = [x for x in (load_library().get(sec) or []) if isinstance(x, dict)]
-    scored: list[tuple[int, int, int, dict[str, Any]]] = []
-    for idx, item in enumerate(items):
-        hid = str(item.get("id") or "").strip()
-        title = str(item.get("title") or "").strip()
-        if not hid or not title:
-            continue
-        pr = _priority(item, season_key)
-        has_lyrics = 1 if str(item.get("lyrics") or "").strip() else 0
-        scored.append(
-            (
-                pr,
-                has_lyrics,
-                -idx,
-                {
-                    "id": hid,
-                    "title": title,
-                    "author": str(item.get("author") or "").strip(),
-                    "source": "local",
-                    "language": str(item.get("language") or "English"),
-                    "has_lyrics": bool(has_lyrics),
-                    "gospel_moods": gospel_moods_for_song(item),
-                },
-            )
-        )
-    scored.sort(key=lambda t: (t[0], t[1], t[2]), reverse=True)
+    mk = (mood_key or "").strip().lower() or "reverent"
+    ranked = rank_songs_for_liturgy(
+        items,
+        season_key=season_key,
+        mood_key=mk,
+        gospel_text=gospel_text,
+        limit=max(1, limit),
+    )
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for _pr, _hl, _ix, row in scored:
-        if row["id"] in seen:
+    for item, _fit in ranked:
+        hid = str(item.get("id") or "").strip()
+        title = str(item.get("title") or "").strip()
+        if not hid or not title or hid in seen:
             continue
-        seen.add(row["id"])
-        out.append(row)
+        seen.add(hid)
+        has_lyrics = bool(str(item.get("lyrics") or "").strip())
+        seasons = item.get("seasons") if isinstance(item.get("seasons"), list) else ["all"]
+        out.append(
+            {
+                "id": hid,
+                "title": title,
+                "author": str(item.get("author") or "").strip(),
+                "source": "local",
+                "language": str(item.get("language") or "English"),
+                "has_lyrics": has_lyrics,
+                "gospel_moods": gospel_moods_for_song(item),
+                "seasons": [str(s) for s in seasons],
+                # Keep lyrics off the wire for candidates; fit already used full text.
+            }
+        )
         if len(out) >= max(1, limit):
             break
     return out

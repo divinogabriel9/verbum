@@ -3901,6 +3901,7 @@
       align-items: center;
     }
     .liturgical-indicator {
+      --liturgical-pill: var(--liturgical-ordinary, #166534);
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -3911,8 +3912,8 @@
       min-height: var(--topbar-chip-height);
       padding: 0 10px 0 8px;
       border-radius: var(--radius-pill);
-      border: 1px solid color-mix(in srgb, var(--liturgical-accent) 22%, var(--line));
-      background: color-mix(in srgb, var(--liturgical-accent) 9%, var(--surface-solid));
+      border: 1px solid color-mix(in srgb, var(--liturgical-pill) 22%, var(--line));
+      background: color-mix(in srgb, var(--liturgical-pill) 9%, var(--surface-solid));
       box-shadow: none;
       cursor: pointer;
       font: inherit;
@@ -3927,19 +3928,10 @@
     }
     .liturgical-indicator:hover,
     .liturgical-indicator[aria-expanded="true"] {
-      border-color: color-mix(in srgb, var(--liturgical-accent) 35%, var(--line));
-      background: color-mix(in srgb, var(--liturgical-accent) 14%, var(--surface-solid));
+      border-color: color-mix(in srgb, var(--liturgical-pill) 35%, var(--line));
+      background: color-mix(in srgb, var(--liturgical-pill) 14%, var(--surface-solid));
     }
     .liturgical-indicator:active { transform: scale(0.97); }
-    .liturgical-indicator--ordinary {
-      border-color: color-mix(in srgb, var(--liturgical-ordinary) 22%, var(--line));
-      background: color-mix(in srgb, var(--liturgical-ordinary) 9%, var(--surface-solid));
-    }
-    .liturgical-indicator--ordinary:hover,
-    .liturgical-indicator--ordinary[aria-expanded="true"] {
-      border-color: color-mix(in srgb, var(--liturgical-ordinary) 35%, var(--line));
-      background: color-mix(in srgb, var(--liturgical-ordinary) 14%, var(--surface-solid));
-    }
     .liturgical-indicator__icon {
       flex-shrink: 0;
       width: 16px;
@@ -3952,19 +3944,12 @@
       opacity: 0.85;
     }
     .liturgical-indicator__bar {
-      display: none;
+      display: block;
       flex-shrink: 0;
       width: 3px;
       height: 18px;
       border-radius: 2px;
-      background: var(--good);
-    }
-    .liturgical-indicator--ordinary .liturgical-indicator__bar {
-      display: block;
-      background: var(--liturgical-ordinary);
-    }
-    .liturgical-indicator--ordinary .liturgical-indicator__season {
-      color: var(--liturgical-ordinary);
+      background: var(--liturgical-pill);
     }
     .liturgical-indicator__lines {
       display: flex;
@@ -3983,7 +3968,7 @@
       font-weight: 600;
       line-height: 1.15;
       letter-spacing: -0.01em;
-      color: var(--liturgical-accent);
+      color: var(--liturgical-pill);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -13516,6 +13501,11 @@
       white-space: nowrap;
       border: 0;
     }
+    .flow-poster-drop-wrap {
+      position: relative;
+      display: block;
+      width: 100%;
+    }
     .flow-poster-drop {
       display: flex;
       flex-direction: column;
@@ -13523,11 +13513,43 @@
       margin: 0;
       cursor: pointer;
     }
+    .flow-poster-file > .flow-poster-drop__title {
+      display: block;
+      margin-bottom: 8px;
+    }
     .flow-poster-drop__title {
       font-size: 0.75rem;
       font-weight: 700;
       color: var(--ink);
       line-height: 1.25;
+    }
+    .flow-poster-drop__remove {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 3;
+      width: 28px;
+      height: 28px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: color-mix(in srgb, #111 72%, transparent);
+      color: #fff;
+      font-size: 1.125rem;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 4px color-mix(in srgb, #000 28%, transparent);
+    }
+    .flow-poster-drop__remove[hidden] {
+      display: none !important;
+    }
+    .flow-poster-drop__remove:hover {
+      background: color-mix(in srgb, #111 88%, transparent);
     }
     .flow-poster-drop__zone {
       display: flex;
@@ -13559,6 +13581,126 @@
       font-size: 0.78rem;
       font-weight: 600;
       line-height: 1.3;
+    }
+    .flow-poster-drop__zone.has-preview {
+      position: relative;
+      overflow: hidden;
+      padding: 0;
+      min-height: 128px;
+      border-style: solid;
+    }
+    .flow-poster-drop__zone.has-preview .flow-poster-drop__icon,
+    .flow-poster-drop__zone.has-preview .flow-poster-drop__hint {
+      display: none;
+    }
+    .flow-poster-drop__preview {
+      display: block;
+      width: 100%;
+      height: 128px;
+      object-fit: cover;
+      border-radius: 12px;
+    }
+    .flow-poster-drop__preview[hidden] {
+      display: none !important;
+    }
+    .flow-poster-drop__thumbs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+      gap: 4px;
+      width: 100%;
+      min-height: 128px;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    .flow-poster-drop__thumbs[hidden] {
+      display: none !important;
+    }
+    .flow-poster-drop__thumb {
+      display: block;
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--surface-2) 80%, var(--ink));
+    }
+    .flow-poster-drop__zone.has-thumbs .flow-poster-drop__preview,
+    .flow-poster-drop__zone.has-thumbs .flow-poster-drop__icon,
+    .flow-poster-drop__zone.has-thumbs .flow-poster-drop__hint {
+      display: none !important;
+    }
+    .flow-poster-file.is-uploading .flow-poster-drop__zone,
+    .flow-poster-file.is-dragover .flow-poster-drop__zone {
+      border-color: var(--liturgical-accent, var(--accent));
+      background: color-mix(in srgb, var(--liturgical-accent, var(--accent)) 8%, var(--surface));
+    }
+    .flow-poster-file.is-ready .flow-poster-drop__zone {
+      border-color: color-mix(in srgb, #1f7a4d 55%, var(--line));
+    }
+    .flow-poster-file.is-error .flow-poster-drop__zone {
+      border-color: color-mix(in srgb, #b42318 55%, var(--line));
+    }
+    .flow-poster-upload-progress {
+      margin-top: 8px;
+    }
+    .flow-poster-upload-progress[hidden] {
+      display: none !important;
+    }
+    .flow-poster-upload-progress__track {
+      height: 6px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--line) 70%, transparent);
+      overflow: hidden;
+    }
+    .flow-poster-upload-progress__fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--liturgical-accent, var(--accent)), color-mix(in srgb, var(--liturgical-accent, var(--accent)) 55%, #fff));
+      transition: width 0.15s ease;
+    }
+    .flow-poster-file > .flow-setup-field-hint {
+      margin: 6px 0 0;
+      text-align: left;
+    }
+    .mw-review-poster-previews {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0 14px;
+      padding: 10px 12px;
+      border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+    }
+    .mw-review-poster-preview {
+      display: block;
+      width: 88px;
+      height: 50px;
+      padding: 0;
+      border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface-2, var(--surface));
+      cursor: zoom-in;
+    }
+    .mw-review-poster-preview img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .mw-review-poster-preview:hover {
+      border-color: var(--accent);
+    }
+    .mw-review-poster-label {
+      display: block;
+      width: 100%;
+      margin: 8px 0 0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.02em;
     }
     .flow-poster-style {
       display: flex;
@@ -15284,7 +15426,8 @@
       --composer-yt-chrome-shift: 10px;
       position: fixed;
       z-index: 165;
-      left: max(12px, env(safe-area-inset-left, 0px));
+      left: auto;
+      right: max(12px, env(safe-area-inset-right, 0px));
       bottom: calc(88px + env(safe-area-inset-bottom, 0px));
       width: min(300px, calc(100vw - 24px));
       aspect-ratio: 16 / 9;

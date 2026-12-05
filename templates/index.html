@@ -91,17 +91,17 @@
       display: none !important;
     }
   </style>
-  <link rel="stylesheet" href="/static/css/verbum-app.css?v=20261128-cta-wallpaper-check" />
+  <link rel="stylesheet" href="/static/css/verbum-app.css?v=20261206-poster-x" />
   <link rel="stylesheet" href="/static/webpptx/webpptx.css?v=20260913-webpptx2" />
   <link rel="stylesheet" href="/static/css/cookie-consent.css?v=20261004-panel" />
   <link rel="stylesheet" href="/static/css/verbum-design-system.css?v=20261004-liturgy-curated" />
   <link rel="stylesheet" href="/static/css/emil-motion.css?v=20260612" />
   <link rel="stylesheet" href="/static/css/verbum-layout-overrides.css?v=20260903" />
-  <link rel="stylesheet" href="/static/css/verbum-responsive.css?v=20261004-notif-badge-type" />
+  <link rel="stylesheet" href="/static/css/verbum-responsive.css?v=20261206-season-pills" />
   <link rel="stylesheet" href="/static/css/driver.css?v=20260703" />
   <link rel="stylesheet" href="/static/css/guided-tour.css?v=20261004-cta-tour-loading" />
   <link rel="stylesheet" href="/static/css/verbum-lyric-toolbar-fix.css?v=20260903" />
-  <link rel="stylesheet" href="/static/css/mw-wizard.css?v=20261129-lyrics-paper2" />
+  <link rel="stylesheet" href="/static/css/mw-wizard.css?v=20261206-reset-mass" />
   <script src="/static/js/input-limits.js" defer></script>
   <script src="/static/js/hls.min.js" defer></script>
   {% if auth_enabled %}
@@ -865,6 +865,23 @@
         </article>
       </div>
 
+      <div class="ui-overlay" id="mw-poster-clear-modal" aria-hidden="true" role="presentation">
+        <div class="ui-overlay__backdrop" id="mw-poster-clear-backdrop"></div>
+        <article class="ui-card" role="alertdialog" aria-labelledby="mw-poster-clear-title" aria-describedby="mw-poster-clear-desc" aria-modal="true">
+          <header class="ui-card__header">
+            <div class="ui-card__header-text">
+              <h3 class="ui-card__title" id="mw-poster-clear-title">Remove uploaded poster?</h3>
+              <p class="ui-card__description" id="mw-poster-clear-desc">This removes the image from this Mass. You can upload another anytime.</p>
+            </div>
+            <button type="button" class="ghost ui-card__close" id="mw-poster-clear-close" aria-label="Close">×</button>
+          </header>
+          <footer class="ui-card__footer ui-card__footer--row">
+            <button type="button" class="secondary" id="mw-poster-clear-cancel">Keep</button>
+            <button type="button" class="primary" id="mw-poster-clear-confirm">Remove</button>
+          </footer>
+        </article>
+      </div>
+
       <div class="ui-overlay" id="add-priest-modal" aria-hidden="true" role="presentation" data-step="enter">
         <div class="ui-overlay__backdrop" id="add-priest-modal-backdrop"></div>
         <div class="add-priest-stage">
@@ -1111,8 +1128,9 @@
             </div>
             <fieldset class="song-metadata-moods" id="song-metadata-moods">
               <legend>Gospel mood</legend>
-              <p class="song-metadata-moods__hint muted" id="song-metadata-mood-hint">Select the mood that best fits this song.</p>
+              <p class="song-metadata-moods__hint muted" id="song-metadata-mood-hint">Prefer one primary mood. Waiting = Advent; Solemn = Lent/Passion; Triumphant = Easter/praise.</p>
               <div class="song-metadata-moods__grid">
+                <label data-gospel-mood-key="waiting"><input type="checkbox" value="waiting" data-gospel-mood-opt /> Waiting</label>
                 <label data-gospel-mood-key="triumphant"><input type="checkbox" value="triumphant" data-gospel-mood-opt /> Triumphant</label>
                 <label data-gospel-mood-key="solemn"><input type="checkbox" value="solemn" data-gospel-mood-opt /> Solemn</label>
                 <label data-gospel-mood-key="mercy"><input type="checkbox" value="mercy" data-gospel-mood-opt /> Mercy</label>
@@ -1495,7 +1513,7 @@
           <header class="ui-card__header">
             <div class="ui-card__header-text">
               <h3 class="ui-card__title" id="song-save-mood-title">Confirm song mood</h3>
-              <p class="ui-card__description" id="song-save-mood-desc">Review the Gospel mood for this song before saving to your library.</p>
+              <p class="ui-card__description" id="song-save-mood-desc">Pick one primary liturgical Gospel mood (Waiting, Solemn, Triumphant, Mercy, Journey, or Reverent).</p>
             </div>
             <button type="button" class="ghost ui-card__close" id="song-save-mood-close" aria-label="Close">×</button>
           </header>
@@ -1504,6 +1522,7 @@
               <legend>Gospel mood</legend>
               <p class="song-save-mood-picker__hint muted" id="song-save-mood-hint">Pulsing options are our best guess from the title and lyrics. Adjust if needed.</p>
               <div class="song-save-mood-picker__grid" id="song-save-mood-grid">
+                <label data-save-mood-key="waiting"><input type="checkbox" value="waiting" data-save-mood-opt /> Waiting</label>
                 <label data-save-mood-key="triumphant"><input type="checkbox" value="triumphant" data-save-mood-opt /> Triumphant</label>
                 <label data-save-mood-key="solemn"><input type="checkbox" value="solemn" data-save-mood-opt /> Solemn</label>
                 <label data-save-mood-key="mercy"><input type="checkbox" value="mercy" data-save-mood-opt /> Mercy</label>
@@ -1827,6 +1846,7 @@
               <fieldset class="song-metadata-moods composer-new-song-moods composer-new-song-field" id="composer-new-song-moods-field">
                 <legend>Gospel mood</legend>
                 <div class="song-metadata-moods__grid">
+                  <label><input type="checkbox" value="waiting" data-composer-new-mood-opt /> Waiting</label>
                   <label><input type="checkbox" value="triumphant" data-composer-new-mood-opt /> Triumphant</label>
                   <label><input type="checkbox" value="solemn" data-composer-new-mood-opt /> Solemn</label>
                   <label><input type="checkbox" value="mercy" data-composer-new-mood-opt /> Mercy</label>
@@ -2268,6 +2288,7 @@
                 <fieldset class="song-metadata-moods lyrics-composer-moods" id="lyrics-composer-moods">
                   <legend>Gospel mood</legend>
                   <div class="song-metadata-moods__grid">
+                    <label><input type="checkbox" value="waiting" data-composer-mood-opt /> Waiting</label>
                     <label><input type="checkbox" value="triumphant" data-composer-mood-opt /> Triumphant</label>
                     <label><input type="checkbox" value="solemn" data-composer-mood-opt /> Solemn</label>
                     <label><input type="checkbox" value="mercy" data-composer-mood-opt /> Mercy</label>
@@ -2514,7 +2535,12 @@
               </button>
             </div>
             <div class="mw-step-head">
-              <p class="mw-step-head__eyebrow" id="mw-eyebrow">Step 1 of 7</p>
+              <div class="mw-step-head__eyebrow-row">
+                <p class="mw-step-head__eyebrow" id="mw-eyebrow">Step 1 of 7</p>
+                <button type="button" class="mw-btn mw-btn--ghost mw-step-head__reset" id="btn-mw-reset-mass" hidden>
+                  Reset Mass
+                </button>
+              </div>
               <div class="mw-step-head__title-row">
                 <h2 class="mw-step-head__title" id="mw-title">Let’s Prepare Today’s Mass</h2>
                 <button type="button" class="mw-btn mw-btn--ghost mw-step-head__share" id="btn-practice-share-wizard-title" hidden>
@@ -3114,30 +3140,49 @@
                     </div>
                   </div>
                   <div class="flow-setup-row flow-setup-row--media">
-                    <div class="field flow-poster-file">
-                      <label class="flow-poster-drop" for="flow-divider-poster">
-                        <span class="flow-poster-drop__title">Divider poster</span>
-                        <span class="flow-poster-drop__zone">
-                          <svg class="flow-poster-drop__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V6"/><path d="m8 10 4-4 4 4"/><path d="M4 18h16"/></svg>
-                          <span class="flow-poster-drop__hint">Drag &amp; drop or click to upload</span>
-                        </span>
-                      </label>
+                    <div class="field flow-poster-file" data-poster-upload="divider">
+                      <span class="flow-poster-drop__title">Custom divider poster</span>
+                      <div class="flow-poster-drop-wrap">
+                        <label class="flow-poster-drop" for="flow-divider-poster">
+                          <span class="flow-poster-drop__zone" id="flow-divider-poster-zone">
+                            <img class="flow-poster-drop__preview" id="flow-divider-poster-preview" alt="" hidden />
+                            <svg class="flow-poster-drop__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V6"/><path d="m8 10 4-4 4 4"/><path d="M4 18h16"/></svg>
+                            <span class="flow-poster-drop__hint" id="flow-divider-poster-hint">Drag &amp; drop or click to upload</span>
+                          </span>
+                        </label>
+                        <button type="button" class="flow-poster-drop__remove" id="flow-divider-poster-clear" hidden aria-label="Remove uploaded divider poster">×</button>
+                      </div>
                       <input type="file" id="flow-divider-poster" accept="image/png,image/jpeg,image/webp,image/gif" />
-                      <p class="muted flow-setup-field-hint" id="flow-divider-status">Choose files</p>
+                      <div class="flow-poster-upload-progress" id="flow-divider-progress" hidden>
+                        <div class="flow-poster-upload-progress__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="flow-divider-status">
+                          <div class="flow-poster-upload-progress__fill" id="flow-divider-progress-fill"></div>
+                        </div>
+                      </div>
+                      <p class="muted flow-setup-field-hint" id="flow-divider-status">Optional override for this Mass — not the style carousel above.</p>
                     </div>
-                    <div class="field flow-poster-file">
-                      <label class="flow-poster-drop" for="flow-announcement-posters">
-                        <span class="flow-poster-drop__title">Announcement poster</span>
-                        <span class="flow-poster-drop__zone">
-                          <svg class="flow-poster-drop__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V6"/><path d="m8 10 4-4 4 4"/><path d="M4 18h16"/></svg>
-                          <span class="flow-poster-drop__hint">Drag &amp; drop or click to upload</span>
-                        </span>
-                      </label>
+                    <div class="field flow-poster-file" data-poster-upload="announcement">
+                      <span class="flow-poster-drop__title">Announcement posters</span>
+                      <div class="flow-poster-drop-wrap">
+                        <label class="flow-poster-drop" for="flow-announcement-posters">
+                          <span class="flow-poster-drop__zone" id="flow-announcement-poster-zone">
+                            <img class="flow-poster-drop__preview" id="flow-announcement-poster-preview" alt="" hidden />
+                            <div class="flow-poster-drop__thumbs" id="flow-announcement-poster-thumbs" hidden></div>
+                            <svg class="flow-poster-drop__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V6"/><path d="m8 10 4-4 4 4"/><path d="M4 18h16"/></svg>
+                            <span class="flow-poster-drop__hint" id="flow-announcement-poster-hint">Drag &amp; drop or click to upload</span>
+                          </span>
+                        </label>
+                        <button type="button" class="flow-poster-drop__remove" id="flow-announcement-poster-clear" hidden aria-label="Remove uploaded announcement posters">×</button>
+                      </div>
                       <input type="file" id="flow-announcement-posters" accept="image/png,image/jpeg,image/webp,image/gif" multiple />
-                      <p class="muted flow-setup-field-hint" id="flow-announcement-status">Choose files</p>
+                      <div class="flow-poster-upload-progress" id="flow-announcement-progress" hidden>
+                        <div class="flow-poster-upload-progress__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="flow-announcement-status">
+                          <div class="flow-poster-upload-progress__fill" id="flow-announcement-progress-fill"></div>
+                        </div>
+                      </div>
+                      <p class="muted flow-setup-field-hint" id="flow-announcement-status">Optional announcement slides for this Mass.</p>
                     </div>
                   </div>
-                  <p class="flow-setup-media-note">Recommended sizes 16:9 ratio</p>
+                  <p class="flow-setup-media-note">Recommended sizes 16:9 ratio. Custom divider uploads here; the carousel above is the curated weekly styles.</p>
                 </article>
 
                 <article class="flow-bento-cell flow-setup-card2 mw-review" id="mw-review" data-mw-step="7" hidden>
@@ -3328,7 +3373,7 @@
 
       </section>
 
-      <script src="/static/js/mw-wizard.js?v=20261109-cebuano"></script>
+      <script src="/static/js/mw-wizard.js?v=20261206-poster-x"></script>
 
       <section class="page" id="radio-page" data-route="/radio">
         <div class="workspace media-hub-workspace">
@@ -4929,7 +4974,7 @@
               </section>
               <section class="settings-section">
                 <h4 class="settings-section__title">Accent color</h4>
-                <p class="muted settings-section__lead">App chrome follows the Verbum icon color by default. Liturgical green appears only on the Ordinary Time season pill in the header.</p>
+                <p class="muted settings-section__lead">App chrome follows the Verbum icon color by default. The header season pill follows the liturgical color of the day.</p>
                 <div class="accent-preset-row" role="group" aria-label="Accent presets">
                   <button type="button" class="accent-swatch" data-accent="#a10f0d" data-accent-glow="#b91c1c" data-accent-default="1" title="Verbum app icon" style="background: linear-gradient(135deg, #a10f0d, #b91c1c);"></button>
                   <button type="button" class="accent-swatch" data-accent="#166534" data-accent-glow="#4ADE80" title="Ordinary Time — liturgical green" style="background: linear-gradient(135deg, #166534, #4ADE80);"></button>
@@ -5413,7 +5458,7 @@
       window.WebPptx.setAssetBase("/static/webpptx");
     }
   </script>
-  <script src="/static/js/app.js?v=20261205-theme-once"></script>
+  <script src="/static/js/app.js?v=20261206-yt-dock-br"></script>
   <script src="/static/js/driver.js?v=20260703"></script>
   <script src="/static/js/guided-tour.js?v=20260920g"></script>
   <script src="/static/js/auth.js?v=20261003-token-refresh2"></script>

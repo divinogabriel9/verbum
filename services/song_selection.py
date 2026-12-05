@@ -1,7 +1,8 @@
 """
-Default Mass hymn picks ranked by Gospel mood (never first-in-section order).
+Default Mass hymn picks ranked by liturgical fitness (season + lyrics + Gospel).
 
-Uses the local ``hymn_library.json`` catalog via ``section_candidates`` (no web fetch).
+Uses the local hymn catalog via ``load_library`` (full lyrics) and
+``services.liturgical_song_fit``.
 """
 
 from __future__ import annotations
@@ -10,22 +11,22 @@ import random
 import re
 from typing import Any, Optional
 
-from services.gospel_mood import GOSPEL_MOOD_KEYS, gospel_moods_for_song
-from services.hymn_library import section_candidates
-
-_GOSPEL_MOOD_RELATED: dict[str, tuple[str, ...]] = {
-    "triumphant": ("reverent",),
-    "solemn": ("reverent", "mercy"),
-    "mercy": ("solemn", "reverent"),
-    "journey": ("reverent", "mercy"),
-    "reverent": ("solemn", "journey"),
-}
+from services.gospel_mood import GOSPEL_MOOD_KEYS, infer_gospel_mood_key_from_preview
+from services.hymn_library import load_library
+from services.liturgical_song_fit import (
+    is_liturgically_acceptable,
+    liturgical_fit_score,
+    normalize_season_key,
+    rank_songs_for_liturgy,
+)
 
 _SLOT_SECTIONS: tuple[tuple[str, str], ...] = (
     ("entrance", "entrance"),
     ("offertory", "offertory"),
     ("recessional", "recessional"),
 )
+
+_VALID_MOODS = set(GOSPEL_MOOD_KEYS) | {"waiting"}
 
 
 def _lang_bucket(lang: str) -> Optional[str]:
@@ -50,7 +51,6 @@ def _lang_bucket(lang: str) -> Optional[str]:
         )
     ):
         return None
-    # Heuristic: default ambiguous titles to English for parish use
     return "en"
 
 
@@ -89,56 +89,55 @@ def _is_used(used: set[str], row: dict[str, Any]) -> bool:
     return False
 
 
-def _mood_match_score(song_moods: list[str], mood_key: str) -> int:
-    if mood_key in song_moods:
-        return 3
-    related = _GOSPEL_MOOD_RELATED.get(mood_key, ())
-    if any(m in song_moods for m in related):
-        return 2
-    return 1
+def _section_pool(section: str) -> list[dict[str, Any]]:
+    sec = (section or "").strip().lower()
+    if sec == "meditation":
+        return []
+    lib = load_library()
+    return _filter_en_tl([x for x in (lib.get(sec) or []) if isinstance(x, dict)])
 
 
-def _pick_mood_songs_for_section(
+def _pick_liturgical_songs_for_section(
     section: str,
     mood_key: str,
     season_key: str,
     count: int,
     used: set[str],
+    *,
+    gospel_text: str = "",
 ) -> list[dict[str, Any]]:
-    """Pick hymns by gospel-mood match. Never prefers catalog order alone."""
+    """Pick hymns by liturgical fitness. Never prefers catalog order alone."""
     sec = (section or "").strip().lower()
     if sec == "meditation":
         return []
-    rows = _filter_en_tl(section_candidates(season_key=season_key, section=sec, limit=80))
-    scored: list[tuple[int, float, dict[str, Any]]] = []
-    for row in rows:
-        if _is_used(used, row):
-            continue
-        moods = gospel_moods_for_song(row)
-        match = _mood_match_score(moods, mood_key)
-        has_lyrics = 1 if row.get("has_lyrics") or str(row.get("lyrics") or "").strip() else 0
-        # Random jitter breaks catalog-order ties so we never land on "first song".
-        jitter = random.random() * 0.5
-        scored.append((match, has_lyrics + jitter, row))
-
-    if not scored:
+    rows = [r for r in _section_pool(sec) if not _is_used(used, r)]
+    if not rows:
         return []
 
-    # Prefer exact (3) then related (2); only use weak (1) if nothing better exists.
-    best_match = max(t[0] for t in scored)
-    min_match = 2 if best_match >= 2 else 1
-    pool = [t for t in scored if t[0] >= min_match]
-    pool.sort(key=lambda t: (t[0], t[1]), reverse=True)
+    ranked = rank_songs_for_liturgy(
+        rows,
+        season_key=season_key,
+        mood_key=mood_key,
+        gospel_text=gospel_text,
+        limit=max(12, count * 8),
+    )
+    if not ranked:
+        return []
 
-    # Shuffle within the top match band so preload varies and isn't section[0].
-    top_match = pool[0][0]
-    top_band = [t for t in pool if t[0] == top_match]
-    rest = [t for t in pool if t[0] != top_match]
+    # Keep only liturgically acceptable when enough options exist.
+    acceptable = [(r, f) for r, f in ranked if is_liturgically_acceptable(f, strict=True)]
+    pool = acceptable if len(acceptable) >= count else ranked
+
+    top_score = int(pool[0][1]["total"])
+    # Shuffle within a close score band so preload varies without picking clashes.
+    band_floor = top_score - 8
+    top_band = [(r, f) for r, f in pool if int(f["total"]) >= band_floor]
+    rest = [(r, f) for r, f in pool if int(f["total"]) < band_floor]
     random.shuffle(top_band)
     ordered = top_band + rest
 
     picked: list[dict[str, Any]] = []
-    for _match, _score, row in ordered:
+    for row, _fit in ordered:
         if _is_used(used, row):
             continue
         picked.append(row)
@@ -148,25 +147,34 @@ def _pick_mood_songs_for_section(
     return picked
 
 
-def default_song_selections_for_gospel_mood(season_key: str, mood_key: str) -> dict[str, str]:
+def default_song_selections_for_gospel_mood(
+    season_key: str,
+    mood_key: str,
+    *,
+    gospel_text: str = "",
+) -> dict[str, str]:
     """
     Return ids for entrance, offertory, communion_1, communion_2, recessional
-    ranked by how well each hymn's gospel_moods match the Sunday Gospel mood.
+    ranked by liturgical fitness to the season and Gospel.
     """
-    sk = (season_key or "ordinary_time").strip().lower().replace(" ", "_")
+    sk = normalize_season_key(season_key or "ordinary_time")
     mk = (mood_key or "reverent").strip().lower()
-    if mk not in GOSPEL_MOOD_KEYS:
+    if mk not in _VALID_MOODS:
         mk = "reverent"
 
     used: set[str] = set()
     out: dict[str, str] = {}
 
     for slot, section in _SLOT_SECTIONS:
-        rows = _pick_mood_songs_for_section(section, mk, sk, 1, used)
+        rows = _pick_liturgical_songs_for_section(
+            section, mk, sk, 1, used, gospel_text=gospel_text
+        )
         if rows:
             out[slot] = str(rows[0]["id"]).strip()
 
-    communion_rows = _pick_mood_songs_for_section("communion", mk, sk, 2, used)
+    communion_rows = _pick_liturgical_songs_for_section(
+        "communion", mk, sk, 2, used, gospel_text=gospel_text
+    )
     if communion_rows:
         out["communion_1"] = str(communion_rows[0]["id"]).strip()
     if len(communion_rows) > 1:
@@ -176,11 +184,19 @@ def default_song_selections_for_gospel_mood(season_key: str, mood_key: str) -> d
 
 
 def default_song_selections_for_preview(season_key: str, preview: dict[str, Any]) -> dict[str, str]:
-    """Gospel-mood defaults only — never falls back to first-in-section catalog order."""
-    from services.gospel_mood import infer_gospel_mood_key_from_preview
-
+    """Liturgical defaults from season + Gospel text — never first-in-section order."""
     mood_key = infer_gospel_mood_key_from_preview(preview)
-    return default_song_selections_for_gospel_mood(season_key, mood_key)
+    gospel_text = " ".join(
+        [
+            str(preview.get("title") or ""),
+            str(preview.get("gospel_reference") or ""),
+            str(preview.get("gospel_quote") or ""),
+            str(preview.get("gospel_text") or "")[:2500],
+        ]
+    )
+    return default_song_selections_for_gospel_mood(
+        season_key, mood_key, gospel_text=gospel_text
+    )
 
 
 def default_song_selections_for_date(season_key: str, mood_key: str = "reverent") -> dict[str, str]:
@@ -188,9 +204,22 @@ def default_song_selections_for_date(season_key: str, mood_key: str = "reverent"
     Season defaults for generation when no user picks exist.
 
     Historically this returned the first EN/TL hymn per section. That caused Music
-    Ministry to preload catalog-head songs. It now always uses gospel-mood ranking.
+    Ministry to preload catalog-head songs. It now uses liturgical fitness ranking.
     """
     return default_song_selections_for_gospel_mood(season_key, mood_key or "reverent")
+
+
+def score_catalog_row_for_liturgy(
+    row: dict[str, Any],
+    *,
+    season_key: str,
+    mood_key: str = "reverent",
+    gospel_text: str = "",
+) -> dict[str, Any]:
+    """Public helper for APIs / tests."""
+    return liturgical_fit_score(
+        row, season_key=season_key, mood_key=mood_key, gospel_text=gospel_text
+    )
 
 
 def filter_songs_rows_en_tl_only(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -3472,6 +3472,10 @@ iframe {
     letter-spacing: -0.01em;
   }
 
+  .notifications-accordion--liturgy .notifications-accordion__label {
+    color: var(--liturgical-pill, var(--ink));
+  }
+
   /* No pill on Ordinary Time / year — plain FB-style secondary text */
   .notifications-accordion__meta {
     margin-left: 0;

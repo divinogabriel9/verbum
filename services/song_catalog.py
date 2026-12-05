@@ -817,6 +817,8 @@ def catalog_for_api(*, include_inferred_moods: bool = False) -> dict[str, list[d
                 if include_inferred_moods
                 else _explicit_gospel_moods(item)
             )
+            seasons_raw = item.get("seasons") if isinstance(item.get("seasons"), list) else ["all"]
+            seasons = _normalize_catalog_seasons([str(s) for s in seasons_raw])
             rows.append(
                 {
                     "id": hid,
@@ -826,6 +828,7 @@ def catalog_for_api(*, include_inferred_moods: bool = False) -> dict[str, list[d
                     "has_lyrics": bool(str(item.get("lyrics") or "").strip()),
                     "updated_at": str(item.get("updated_at") or "").strip(),
                     "gospel_moods": moods,
+                    "seasons": seasons,
                     "audio_media": normalize_song_media_ref(item.get("audio_media")),
                     "video_media": normalize_song_media_ref(item.get("video_media")),
                     "audio_preview": normalize_audio_preview_ref(item.get("audio_preview")),
@@ -845,8 +848,8 @@ def catalog_lite_response() -> tuple[bytes, str]:
         return _catalog_lite_bytes, _catalog_lite_etag
     payload = {"ok": True, "catalog": catalog_for_api(include_inferred_moods=True)}
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    # v2: lite catalog includes inferred gospel_moods (was empty before → first-song picks)
-    etag = f'W/"cat-lite-v3-{revision_key}-{len(body)}"'
+    # v4: lite catalog includes seasons for liturgical client ranking
+    etag = f'W/"cat-lite-v4-{revision_key}-{len(body)}"'
     _catalog_lite_bytes = body
     _catalog_lite_etag = etag
     _catalog_lite_mtime = revision_key

@@ -2191,11 +2191,11 @@
     }
 
     var TICKER_SEASON_ACCENTS = {
-      ordinary: "#22c55e",
-      advent: "#8b5cf6",
-      christmas: "#f59e0b",
-      lent: "#a78bfa",
-      easter: "#eab308",
+      ordinary: "#166534",
+      advent: "#5C3D8C",
+      christmas: "#C9A227",
+      lent: "#5C3D8C",
+      easter: "#C9A227",
     };
 
     function normalizeTickerAccentHex(hex) {
@@ -2205,6 +2205,8 @@
     }
 
     function resolveTickerSeasonAccent() {
+      const dayHex = normalizeTickerAccentHex(window.__liturgicalColorHex || "");
+      if (dayHex) return dayHex;
       const preset = window.__liturgicalPresetId || "ordinary";
       return TICKER_SEASON_ACCENTS[preset] || TICKER_SEASON_ACCENTS.ordinary;
     }
@@ -3701,18 +3703,34 @@
       setUiOverlayOpen($("home-mass-new-modal"), false);
     }
 
-    function openHomeMassNewModal() {
+    function openHomeMassNewModal(opts) {
+      const o = opts || {};
+      const fromReset = o.mode === "reset";
       const draft = readMassBuilderDraft();
+      const title = $("home-mass-new-title");
       const desc = $("home-mass-new-desc");
+      const confirmBtn = $("home-mass-new-confirm");
+      const cancelBtn = $("home-mass-new-cancel");
+      if (title) title.textContent = fromReset ? "Reset this Mass?" : "Start a new Mass?";
+      if (confirmBtn) confirmBtn.textContent = fromReset ? "Reset Mass" : "Start New";
+      if (cancelBtn) cancelBtn.textContent = fromReset ? "Keep editing" : "Keep Draft";
       if (desc) {
         const stepLabel = draft ? formatMassBuilderDraftStepLabel(draft.step) : "";
-        desc.textContent = draft
-          ? "Your current draft (" + stepLabel + ") will remain saved. You can return to it later."
-          : "Your current draft will remain saved. You can return to it later.";
+        if (fromReset) {
+          desc.textContent = draft
+            ? "Clear the builder and start again from Step 1. Your current draft (" + stepLabel + ") stays available from Home."
+            : "Clear the builder and start again from Step 1.";
+        } else {
+          desc.textContent = draft
+            ? "Your current draft (" + stepLabel + ") will remain saved. You can return to it later."
+            : "Your current draft will remain saved. You can return to it later.";
+        }
       }
       setUiOverlayOpen($("home-mass-new-modal"), true);
       requestAnimationFrame(() => $("home-mass-new-cancel") && $("home-mass-new-cancel").focus());
     }
+    window.openHomeMassNewModal = openHomeMassNewModal;
+    window.runHomeMassStartNew = runHomeMassStartNew;
 
     function updateMassBuilderDraftHomeUI() {
       const draft = readMassBuilderDraft();

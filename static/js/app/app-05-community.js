@@ -43,25 +43,26 @@
       const rows = (songCatalogData && songCatalogData[sec]) || [];
       if (!rows.length) return [];
       const exclude = excludeIds || new Set();
+      const preview = typeof previewForMassSummary === "function" ? previewForMassSummary() : (typeof flowPreviewData !== "undefined" ? flowPreviewData : null);
+      const seasonKey = typeof previewSeasonKey === "function" ? previewSeasonKey(preview) : "ordinary_time";
+      const gospelBlob = typeof previewGospelBlob === "function" ? previewGospelBlob(preview) : "";
       const scored = rows.map((row) => {
-        const moods = songGospelMoods(row);
-        const match = moodMatchScore(moods, moodKey);
-        const lyrics = row.has_lyrics ? 1 : 0;
+        const fit = liturgicalFitScoreClient(row, seasonKey, moodKey, gospelBlob);
         const lang = songMatchesPlanLangFilter(row, massSongPlanLanguage) ? 1 : 0;
         // Random jitter — never break ties by catalog index (first-song trap).
         const jitter = Math.random() * 0.5;
-        return { row, match, score: match * 100 + lyrics * 10 + lang * 5 + jitter };
+        return { row, match: fit.match, fit: fit.total, score: fit.total * 10 + lang * 5 + jitter };
       }).filter((item) => {
         const id = String(item.row.id || "");
-        return id && !exclude.has(id);
+        return id && !exclude.has(id) && item.fit > -20;
       });
       if (!scored.length) return [];
       scored.sort((a, b) => b.score - a.score);
-      const bestMatch = scored[0].match;
-      const minMatch = bestMatch >= 2 ? 2 : 1;
-      const preferred = scored.filter((item) => item.match >= minMatch);
-      const topMatch = preferred[0].match;
-      const tier = preferred.filter((item) => item.match === topMatch);
+      const bestFit = scored[0].fit;
+      const preferred = scored.filter((item) => item.fit >= bestFit - 12 || item.fit >= 20);
+      const pool = preferred.length ? preferred : scored;
+      const topFit = pool[0].fit;
+      const tier = pool.filter((item) => item.fit >= topFit - 8);
       const picked = [];
       shuffleArray(tier).forEach((item) => {
         const id = String(item.row.id || "");
@@ -70,7 +71,7 @@
         exclude.add(id);
       });
       if (picked.length < count) {
-        preferred.forEach((item) => {
+        pool.forEach((item) => {
           if (picked.length >= count) return;
           const id = String(item.row.id || "");
           if (!id || exclude.has(id)) return;

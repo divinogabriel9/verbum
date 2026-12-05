@@ -2987,6 +2987,32 @@
       return { width: w, height: Math.round((w * 9) / 16) };
     }
 
+    function composerYouTubeDockBottomRightTarget(preferredWidth) {
+      const size = clampComposerYouTubeDockSize(
+        preferredWidth != null ? preferredWidth : Math.min(300, window.innerWidth - 24)
+      );
+      const pad = 12;
+      const body = document.body;
+      const hasBottomNav = !!(
+        body &&
+        (body.classList.contains("has-bottom-nav") ||
+          body.classList.contains("mobile-chrome-tabs") ||
+          body.classList.contains("mobile-top-nav"))
+      );
+      // Match .composer-yt-dock CSS resting clearance above bottom chrome / nav.
+      let bottomOffset = 88;
+      if (hasBottomNav) {
+        const raw = getComputedStyle(document.documentElement)
+          .getPropertyValue("--app-bottom-nav-offset")
+          .trim();
+        const navOffset = parseFloat(raw);
+        bottomOffset += Number.isFinite(navOffset) && navOffset > 0 ? navOffset : 56;
+      }
+      const left = Math.max(pad, Math.round(window.innerWidth - size.width - pad));
+      const top = Math.max(pad, Math.round(window.innerHeight - size.height - bottomOffset));
+      return { width: size.width, height: size.height, left: left, top: top };
+    }
+
     function applyComposerYouTubeDockSize(width, anchorLeft, anchorTop) {
       const dock = $("composer-youtube-dock");
       if (!dock) return null;
@@ -3226,9 +3252,10 @@
 
       const fromEl = wrap && !wrap.hidden ? wrap : (m && m.querySelector(".song-media-preview-modal__card"));
       const fromRect = fromEl ? fromEl.getBoundingClientRect() : null;
-      const targetSize = clampComposerYouTubeDockSize(Math.min(300, window.innerWidth - 24));
-      const targetLeft = Math.round((window.innerWidth - targetSize.width) / 2);
-      const targetTop = Math.round((window.innerHeight - targetSize.height) / 2);
+      const target = composerYouTubeDockBottomRightTarget(Math.min(300, window.innerWidth - 24));
+      const targetSize = { width: target.width, height: target.height };
+      const targetLeft = target.left;
+      const targetTop = target.top;
       const reduceMotion =
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -7309,11 +7336,11 @@
     }
 
     var TICKER_SEASON_ACCENTS = {
-      ordinary: "#22c55e",
-      advent: "#8b5cf6",
-      christmas: "#f59e0b",
-      lent: "#a78bfa",
-      easter: "#eab308",
+      ordinary: "#166534",
+      advent: "#5C3D8C",
+      christmas: "#C9A227",
+      lent: "#5C3D8C",
+      easter: "#C9A227",
     };
 
     function normalizeTickerAccentHex(hex) {
@@ -7323,6 +7350,8 @@
     }
 
     function resolveTickerSeasonAccent() {
+      const dayHex = normalizeTickerAccentHex(window.__liturgicalColorHex || "");
+      if (dayHex) return dayHex;
       const preset = window.__liturgicalPresetId || "ordinary";
       return TICKER_SEASON_ACCENTS[preset] || TICKER_SEASON_ACCENTS.ordinary;
     }
@@ -8819,18 +8848,34 @@
       setUiOverlayOpen($("home-mass-new-modal"), false);
     }
 
-    function openHomeMassNewModal() {
+    function openHomeMassNewModal(opts) {
+      const o = opts || {};
+      const fromReset = o.mode === "reset";
       const draft = readMassBuilderDraft();
+      const title = $("home-mass-new-title");
       const desc = $("home-mass-new-desc");
+      const confirmBtn = $("home-mass-new-confirm");
+      const cancelBtn = $("home-mass-new-cancel");
+      if (title) title.textContent = fromReset ? "Reset this Mass?" : "Start a new Mass?";
+      if (confirmBtn) confirmBtn.textContent = fromReset ? "Reset Mass" : "Start New";
+      if (cancelBtn) cancelBtn.textContent = fromReset ? "Keep editing" : "Keep Draft";
       if (desc) {
         const stepLabel = draft ? formatMassBuilderDraftStepLabel(draft.step) : "";
-        desc.textContent = draft
-          ? "Your current draft (" + stepLabel + ") will remain saved. You can return to it later."
-          : "Your current draft will remain saved. You can return to it later.";
+        if (fromReset) {
+          desc.textContent = draft
+            ? "Clear the builder and start again from Step 1. Your current draft (" + stepLabel + ") stays available from Home."
+            : "Clear the builder and start again from Step 1.";
+        } else {
+          desc.textContent = draft
+            ? "Your current draft (" + stepLabel + ") will remain saved. You can return to it later."
+            : "Your current draft will remain saved. You can return to it later.";
+        }
       }
       setUiOverlayOpen($("home-mass-new-modal"), true);
       requestAnimationFrame(() => $("home-mass-new-cancel") && $("home-mass-new-cancel").focus());
     }
+    window.openHomeMassNewModal = openHomeMassNewModal;
+    window.runHomeMassStartNew = runHomeMassStartNew;
 
     function updateMassBuilderDraftHomeUI() {
       const draft = readMassBuilderDraft();
@@ -10271,7 +10316,9 @@
         return;
       }
       setComposerNewSongError("");
-      openExternalGoogleSearch(buildSongMoodGoogleQuery(title, lang));
+      const lyricsEl = $("composer-new-song-lyrics");
+      const lyricsSample = lyricsEl ? String(lyricsEl.value || "") : "";
+      openExternalGoogleSearch(buildSongMoodGoogleQuery(title, lang, lyricsSample));
     }
 
     function composerNewSongSearchHasNoMatches(query) {
@@ -11877,15 +11924,48 @@
       document.body.removeChild(a);
     }
 
-    function buildSongMoodGoogleQuery(title, language) {
+    function buildSongMoodGoogleQuery(title, language, lyricsSample) {
       const titleForSearch = songTitleWithLanguageForSearch(title, language);
-      return "what is the mood of this song " + titleForSearch + " ?";
+      const lang = String(language || "").trim().toLowerCase();
+      const sample = String(lyricsSample || "")
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((ln) => ln.trim())
+        .filter((ln) => ln && !/^\[/.test(ln) && !/^(verse|chorus|refrain|koro|bridge)\b/i.test(ln))
+        .slice(0, 2)
+        .join(" / ")
+        .slice(0, 160);
+      const options =
+        "Waiting (Advent longing/watchfulness), Solemn (Lent/Passion/penance), " +
+        "Triumphant (Easter/victory/praise), Mercy (healing/comfort/forgiveness), " +
+        "Journey (mission/discipleship), or Reverent (worship/adoration)";
+      let q;
+      if (lang.indexOf("tagalog") >= 0 || lang.indexOf("filipino") >= 0) {
+        q =
+          'Catholic Mass hymn / awit pang-Simbahan "' +
+          titleForSearch +
+          '" — anong liturgical Gospel mood ang pinaka-angkop: ' +
+          options +
+          "? Pumili ng isang primary mood lang.";
+      } else {
+        q =
+          'Catholic Mass hymn "' +
+          titleForSearch +
+          '" — which liturgical Gospel mood fits best: ' +
+          options +
+          "? Pick one primary mood only.";
+      }
+      if (sample) {
+        q += ' Lyrics sample: "' + sample + '"';
+      }
+      return q;
     }
 
     function openSongMoodGoogleSearch() {
       const metaOpen = $("song-metadata-modal") && $("song-metadata-modal").classList.contains("is-open");
       let title = "";
       let lang = "";
+      let lyricsSample = "";
       if (metaOpen) {
         title = normalizeSongTitleInput($("song-metadata-edit-title"));
         lang = ($("song-metadata-edit-language") && $("song-metadata-edit-language").value) || "";
@@ -11899,7 +11979,16 @@
         else setLyricsStatus("Select a language before searching mood.", "error");
         return;
       }
-      const query = buildSongMoodGoogleQuery(title, lang);
+      try {
+        if (typeof serializedLyrics === "function" && typeof lyricBlocks !== "undefined" && lyricBlocks && lyricBlocks.length) {
+          lyricsSample = serializedLyrics();
+        } else if ($("lyrics-input")) {
+          lyricsSample = $("lyrics-input").value || "";
+        }
+      } catch (_e) {
+        lyricsSample = "";
+      }
+      const query = buildSongMoodGoogleQuery(title, lang, lyricsSample);
       openExternalGoogleSearch(query);
     }
 
@@ -13018,6 +13107,7 @@
           language: String(row.language || "").trim(),
           has_lyrics: !!row.has_lyrics,
           gospel_moods: Array.isArray(row.gospel_moods) ? row.gospel_moods : [],
+          seasons: Array.isArray(row.seasons) ? row.seasons : [],
           audio_media: row.audio_media && typeof row.audio_media === "object" ? row.audio_media : null,
           video_media: row.video_media && typeof row.video_media === "object" ? row.video_media : null,
           audio_preview: row.audio_preview && typeof row.audio_preview === "object" ? row.audio_preview : null,
@@ -16875,6 +16965,7 @@
     var GOSPEL_MOOD_TIPS = {
       triumphant: "Joyful and triumphant — resurrection light and hope.",
       solemn: "Solemn and reflective — repentance and preparation.",
+      waiting: "Watchful waiting — Advent hope and preparation for the Lord.",
       mercy: "Gentle and compassionate — mercy and healing warmth.",
       journey: "Forward-moving — call to follow Christ and serve.",
       reverent: "Reverent and worshipful — sacred Sunday storytelling.",
@@ -16889,15 +16980,127 @@
     var massMoodPickExcludeIds = new Set();
     var GOSPEL_MOOD_RELATED = {
       triumphant: ["reverent"],
-      solemn: ["reverent", "mercy"],
+      solemn: ["reverent", "mercy", "waiting"],
+      waiting: ["solemn", "journey", "reverent"],
       mercy: ["solemn", "reverent"],
-      journey: ["reverent", "mercy"],
-      reverent: ["solemn", "journey"],
+      journey: ["reverent", "mercy", "waiting"],
+      reverent: ["solemn", "journey", "waiting"],
     };
+
+    var LITURGICAL_SEASON_BOOST = {
+      advent: ["advent", "emmanuel", "immanuel", "o come o come", "maranatha", "prepare the way", "halina", "balang araw", "come lord", "wait for the lord", "stay awake", "keep watch", "long expected", "people look east", "watchman", "promised one"],
+      lent: ["lent", "ashes", "forty days", "repent", "passion", "cross", "were you there", "sa krus", "pagsisisi"],
+      easter: ["easter", "alleluia", "hallelujah", "risen", "resurrection", "pagkabuhay", "nabuhay", "aleluia"],
+      christmas: ["christmas", "nativity", "silent night", "o holy night", "manger", "bethlehem", "pasko", "born today"],
+      pentecost: ["pentecost", "holy spirit", "espiritu santo", "come holy spirit"],
+      ordinary_time: ["disciples", "follow me", "kingdom", "shepherd", "mission", "here i am", "city of god"],
+    };
+    var LITURGICAL_SEASON_CLASH = {
+      advent: [["he is risen", 55], ["jesus christ is risen", 55], ["empty tomb", 45], ["silent night", 50], ["o holy night", 50], ["born today", 50], ["ashes", 45], ["ash wednesday", 50], ["were you there", 40], ["manger", 30]],
+      lent: [["he is risen", 55], ["alleluia", 50], ["hallelujah", 50], ["silent night", 45], ["born today", 45]],
+      easter: [["ashes", 50], ["silent night", 40], ["o come o come emmanuel", 35]],
+      christmas: [["he is risen", 50], ["ashes", 45]],
+      pentecost: [["silent night", 40], ["ashes", 35]],
+      ordinary_time: [["silent night", 35], ["born today", 35], ["o come o come emmanuel", 25]],
+    };
+
+    function normalizeLiturgicalSeasonKey(seasonKey) {
+      const sk = String(seasonKey || "").toLowerCase().replace(/\s+/g, "_").replace(/-/g, "_");
+      if (sk === "ordinary" || sk === "ot") return "ordinary_time";
+      if (sk === "xmas" || sk === "nativity") return "christmas";
+      return sk || "ordinary_time";
+    }
+
+    function previewSeasonKey(preview) {
+      if (!preview) return "ordinary_time";
+      const fromPreview = preview.season || (preview.liturgical_color && preview.liturgical_color.season) || "";
+      return normalizeLiturgicalSeasonKey(fromPreview);
+    }
+
+    function previewGospelBlob(preview) {
+      if (!preview) return "";
+      return [
+        preview.title || "",
+        preview.gospel_reference || "",
+        preview.gospel_quote || "",
+        (preview.gospel_text || "").slice(0, 2500),
+      ].join(" ").toLowerCase();
+    }
+
+    function songTitleAuthorBlob(row) {
+      return [row && row.title, row && row.author, Array.isArray(row && row.seasons) ? row.seasons.join(" ") : ""]
+        .join(" ")
+        .toLowerCase()
+        .replace(/_/g, " ");
+    }
+
+    function seasonTagScoreClient(row, seasonKey) {
+      const sk = normalizeLiturgicalSeasonKey(seasonKey);
+      const tags = (Array.isArray(row && row.seasons) ? row.seasons : ["all"]).map((s) => normalizeLiturgicalSeasonKey(s));
+      if (tags.indexOf(sk) >= 0) return 40;
+      if (tags.indexOf("all") >= 0) return 12;
+      if (sk === "advent" && tags.indexOf("christmas") >= 0) return 6;
+      if (sk === "christmas" && tags.indexOf("advent") >= 0) return 8;
+      return 0;
+    }
+
+    function seasonLyricScoreClient(row, seasonKey) {
+      const sk = normalizeLiturgicalSeasonKey(seasonKey);
+      const blob = songTitleAuthorBlob(row);
+      let score = 0;
+      const boosts = LITURGICAL_SEASON_BOOST[sk] || [];
+      let hits = 0;
+      boosts.forEach((kw) => { if (kw && blob.indexOf(kw) >= 0) hits += 1; });
+      if (hits) score += Math.min(36, hits * 8);
+      (LITURGICAL_SEASON_CLASH[sk] || []).forEach((pair) => {
+        if (pair[0] && blob.indexOf(pair[0]) >= 0) score -= pair[1];
+      });
+      if (sk === "advent" && /(alleluia|hallelujah|aleluia)/.test(blob) && /(risen|resurrection|easter|nabuhay|pagkabuhay)/.test(blob)) {
+        score -= 40;
+      }
+      return score;
+    }
+
+    function gospelOverlapScoreClient(row, gospelBlob) {
+      if (!gospelBlob) return 0;
+      const stop = { the:1, and:1, for:1, that:1, with:1, this:1, from:1, lord:1, god:1, jesus:1, christ:1, holy:1, verse:1, chorus:1 };
+      const tokens = function (text) {
+        const out = {};
+        const parts = String(text || "").toLowerCase().match(/[a-zA-Záéíóúñü']{4,}/g) || [];
+        parts.forEach((w) => {
+          const t = w.replace(/^'+|'+$/g, "");
+          if (!t || stop[t]) return;
+          out[t] = 1;
+        });
+        return out;
+      };
+      const g = tokens(gospelBlob);
+      const s = tokens(songTitleAuthorBlob(row));
+      let hits = 0;
+      Object.keys(g).forEach((k) => { if (s[k]) hits += 1; });
+      if (!hits) return 0;
+      return Math.min(28, 4 + hits * 3);
+    }
+
+    function liturgicalFitScoreClient(row, seasonKey, moodKey, gospelBlob) {
+      const tag = seasonTagScoreClient(row, seasonKey);
+      const lyric = seasonLyricScoreClient(row, seasonKey);
+      const gospel = gospelOverlapScoreClient(row, gospelBlob);
+      const moods = songGospelMoods(row);
+      const match = moodMatchScore(moods, moodKey);
+      const moodPts = match === 3 ? 18 : (match === 2 ? 8 : 0);
+      const lyrics = row && row.has_lyrics ? 3 : 0;
+      return {
+        total: tag + lyric + gospel + moodPts + lyrics,
+        match: match,
+        tag: tag,
+        lyric: lyric,
+      };
+    }
 
     function inferGospelMoodKey(preview) {
       if (!preview || !preview.ok) return null;
-      const seasonKey = String(preview.season || "").toLowerCase().replace(/\s+/g, "_");
+      const seasonKey = previewSeasonKey(preview);
       const blob = [
         preview.title,
         preview.gospel_reference,
@@ -16909,7 +17112,10 @@
       if (/\b(resurrection|risen|empty tomb|easter|alleluia|ascension|pentecost)\b/.test(blob) || ["easter", "pentecost"].includes(seasonKey)) {
         return "triumphant";
       }
-      if (["lent", "advent"].includes(seasonKey) || /\b(repent|fast|desert|temptation|passion|cross|suffer)\b/.test(blob)) {
+      if (seasonKey === "advent" || /\b(emmanuel|prepare the way|stay awake|keep watch|coming of the son|maranatha|wait for the lord)\b/.test(blob)) {
+        return "waiting";
+      }
+      if (seasonKey === "lent" || /\b(repent|fast|desert|temptation|passion|cross|suffer|ashes)\b/.test(blob)) {
         return "solemn";
       }
       if (/\b(heal|blind|lame|paralytic|mercy|forgiv|compassion|bless|comfort|weep|touch)\b/.test(blob)) {
@@ -16928,12 +17134,13 @@
 
     var COMPOSER_MOOD_KEYWORDS = {
       triumphant: ["alleluia", "hallelujah", "risen", "resurrection", "easter", "glory", "joyful", "joy to", "crown him", "triumph", "victory", "praise to the lord", "sing a new song", "rejoice", "hosanna", "lift high"],
-      solemn: ["repent", "passion", "cross", "forty days", "lent", "advent", "emmanuel", "prepare the way", "remember me", "save your people", "wait for the lord", "my song is love unknown", "ashes", "crucify", "suffer", "lament"],
+      solemn: ["repent", "passion", "cross", "forty days", "lent", "remember me", "save your people", "my song is love unknown", "ashes", "crucify", "suffer", "lament"],
+      waiting: ["advent", "emmanuel", "immanuel", "prepare the way", "wait for the lord", "maranatha", "halina", "balang araw", "come lord", "stay awake", "keep watch", "long expected", "o come o come", "people look east", "watchman"],
       mercy: ["mercy", "heal", "comfort", "forgiv", "compassion", "welcome", "afraid", "bread", "table", "hold your people", "tender", "bless", "grace", "wretch", "saved a", "loving kindness", "shepherd"],
       journey: ["here i am", "send me", "follow", "go tell", "city of god", "many parts", "disciples", "mission", "road", "pilgrim", "lead me", "walk with", "guide me", "onward"],
       reverent: ["holy", "adore", "worship", "praise", "sanctus", "blessed", "lord of", "almighty", "sacred", "behold", "king of kings"],
     };
-    var COMPOSER_MOOD_ORDER = ["triumphant", "solemn", "mercy", "journey", "reverent"];
+    var COMPOSER_MOOD_ORDER = ["triumphant", "solemn", "waiting", "mercy", "journey", "reverent"];
 
     function inferGospelMoodsFromText(title, author, lyrics) {
       const blob = [
@@ -16956,6 +17163,11 @@
     }
 
     function moodMatchScore(songMoods, moodKey) {
+      if (moodKey === "waiting") {
+        if (songMoods.includes("solemn") || songMoods.includes("journey") || songMoods.includes("waiting")) return 3;
+        if (songMoods.includes("reverent") || songMoods.includes("mercy")) return 2;
+        return 1;
+      }
       if (songMoods.includes(moodKey)) return 3;
       const related = GOSPEL_MOOD_RELATED[moodKey] || [];
       if (related.some((m) => songMoods.includes(m))) return 2;
@@ -17014,25 +17226,26 @@
       const rows = (songCatalogData && songCatalogData[sec]) || [];
       if (!rows.length) return [];
       const exclude = excludeIds || new Set();
+      const preview = typeof previewForMassSummary === "function" ? previewForMassSummary() : (typeof flowPreviewData !== "undefined" ? flowPreviewData : null);
+      const seasonKey = typeof previewSeasonKey === "function" ? previewSeasonKey(preview) : "ordinary_time";
+      const gospelBlob = typeof previewGospelBlob === "function" ? previewGospelBlob(preview) : "";
       const scored = rows.map((row) => {
-        const moods = songGospelMoods(row);
-        const match = moodMatchScore(moods, moodKey);
-        const lyrics = row.has_lyrics ? 1 : 0;
+        const fit = liturgicalFitScoreClient(row, seasonKey, moodKey, gospelBlob);
         const lang = songMatchesPlanLangFilter(row, massSongPlanLanguage) ? 1 : 0;
         // Random jitter — never break ties by catalog index (first-song trap).
         const jitter = Math.random() * 0.5;
-        return { row, match, score: match * 100 + lyrics * 10 + lang * 5 + jitter };
+        return { row, match: fit.match, fit: fit.total, score: fit.total * 10 + lang * 5 + jitter };
       }).filter((item) => {
         const id = String(item.row.id || "");
-        return id && !exclude.has(id);
+        return id && !exclude.has(id) && item.fit > -20;
       });
       if (!scored.length) return [];
       scored.sort((a, b) => b.score - a.score);
-      const bestMatch = scored[0].match;
-      const minMatch = bestMatch >= 2 ? 2 : 1;
-      const preferred = scored.filter((item) => item.match >= minMatch);
-      const topMatch = preferred[0].match;
-      const tier = preferred.filter((item) => item.match === topMatch);
+      const bestFit = scored[0].fit;
+      const preferred = scored.filter((item) => item.fit >= bestFit - 12 || item.fit >= 20);
+      const pool = preferred.length ? preferred : scored;
+      const topFit = pool[0].fit;
+      const tier = pool.filter((item) => item.fit >= topFit - 8);
       const picked = [];
       shuffleArray(tier).forEach((item) => {
         const id = String(item.row.id || "");
@@ -17041,7 +17254,7 @@
         exclude.add(id);
       });
       if (picked.length < count) {
-        preferred.forEach((item) => {
+        pool.forEach((item) => {
           if (picked.length >= count) return;
           const id = String(item.row.id || "");
           if (!id || exclude.has(id)) return;
@@ -25804,19 +26017,53 @@
       return "Year " + c;
     }
 
-    function applyLiturgicalColorBar(lc) {
-      const hex = (lc && lc.hex) ? String(lc.hex).trim() : "";
+    function liturgicalPillHex(preset, liturgicalColor) {
+      const raw = (liturgicalColor && liturgicalColor.hex)
+        ? String(liturgicalColor.hex).trim()
+        : "";
+      if (raw) {
+        const hex = raw.charAt(0) === "#" ? raw : ("#" + raw);
+        if (/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+      }
+      const name = String(
+        (liturgicalColor && liturgicalColor.color_name) || ""
+      ).toLowerCase();
+      if (name.indexOf("violet") >= 0 || name.indexOf("purple") >= 0) return "#5C3D8C";
+      if (name.indexOf("rose") >= 0 || name.indexOf("pink") >= 0) return "#C4598A";
+      if (name.indexOf("red") >= 0) return "#A10F0D";
+      if (name.indexOf("white") >= 0 || name.indexOf("gold") >= 0) return "#C9A227";
+      if (name.indexOf("green") >= 0) return "#166534";
+      const key = String(preset || "ordinary").toLowerCase();
+      const bySeason = {
+        advent: "#5C3D8C",
+        lent: "#5C3D8C",
+        christmas: "#C9A227",
+        easter: "#C9A227",
+        ordinary: "#166534",
+      };
+      return bySeason[key] || "#166534";
+    }
+
+    function applyLiturgicalColorBar(hex) {
       const bar = $("topbar-liturgical-color-bar");
       if (!bar) return;
-      bar.style.background = hex || "var(--liturgical-ordinary)";
+      bar.style.background = hex || "var(--liturgical-ordinary, #166534)";
     }
 
     function applyLiturgicalIndicatorStyle(preset, liturgicalColor) {
       const btn = $("liturgical-indicator-btn");
       if (!btn) return;
-      const isOrdinary = (preset || "ordinary") === "ordinary";
+      const key = String(preset || "ordinary").toLowerCase() || "ordinary";
+      const isOrdinary = key === "ordinary";
+      const pillHex = liturgicalPillHex(key, liturgicalColor);
       btn.classList.toggle("liturgical-indicator--ordinary", isOrdinary);
-      if (isOrdinary) applyLiturgicalColorBar(liturgicalColor);
+      btn.setAttribute("data-season-pill", key);
+      btn.style.setProperty("--liturgical-pill", pillHex);
+      applyLiturgicalColorBar(pillHex);
+      const accordion = $("notifications-liturgy-accordion");
+      if (accordion) accordion.style.setProperty("--liturgical-pill", pillHex);
+      const seasonLabel = $("notifications-accordion-season");
+      if (seasonLabel) seasonLabel.style.color = pillHex;
     }
 
     var WYD_2027_START_ISO = "2027-08-03";
@@ -29680,6 +29927,181 @@
     var massHabitsCacheDate = "";
     var massHabitsDismissedForDate = "";
 
+    // Season-aware Gloria / Creed defaults (Advent+Lent → No Gloria, etc.).
+    var SEASON_RITE_ELEVATED_RE = /\bsolemnity\b|\bfeast of\b|\bpalm sunday\b|\bpassion of the lord\b|\bpassion sunday\b|\bholy thursday\b|evening mass of the lord'?s supper|\beaster vigil\b|\bimmaculate conception\b|\bannunciation\b|\bjoseph,?\s+spouse\b|\bst\.?\s*joseph\b|\bsaint joseph\b|\bpresentation of the lord\b|\bbaptism of the lord\b|\bepiphany\b|\bascension\b|\btrinity sunday\b|\bcorpus christi\b|\ball saints\b|\bassumption\b|\bsacred heart\b|\bchrist the king\b|\bholy family\b|mary,?\s+mother of god|\bour lady of\b|\bdedication of\b|\bnativity of\b/i;
+    var seasonRiteStamp = "";
+    var seasonRiteApplying = false;
+    var seasonRiteUserTouched = { gloria: false, creed: false };
+
+    function bindSeasonRiteUserOverrides() {
+      if (window.__seasonRiteOverrideBound) return;
+      window.__seasonRiteOverrideBound = true;
+      document.addEventListener("change", (e) => {
+        if (seasonRiteApplying) return;
+        const t = e.target;
+        if (!t || !t.id) return;
+        if (t.id === "flow-gloria-choice") seasonRiteUserTouched.gloria = true;
+        if (t.id === "flow-creed-choice") seasonRiteUserTouched.creed = true;
+      });
+    }
+
+    function preferredGloriaLanguage() {
+      try {
+        const map = typeof readMassPinnedDefaults === "function" ? readMassPinnedDefaults() : {};
+        const pinned = String((map && map["flow-gloria-choice"]) || "").trim();
+        if (pinned === "english" || pinned === "latin") return pinned;
+      } catch (_e) { /* ignore */ }
+      const sel = $("flow-gloria-choice");
+      const cur = sel ? String(sel.value || "").trim() : "";
+      if (cur === "english" || cur === "latin") return cur;
+      return "english";
+    }
+
+    function preferredCreedForm() {
+      const sel = $("flow-creed-choice");
+      const cur = sel ? String(sel.value || "").trim() : "";
+      if (cur === "nicene" || cur === "apostles") return cur;
+      try {
+        const map = typeof readMassPinnedDefaults === "function" ? readMassPinnedDefaults() : {};
+        const pinned = String((map && map["flow-creed-choice"]) || "").trim();
+        if (pinned === "nicene" || pinned === "apostles") return pinned;
+      } catch (_e) { /* ignore */ }
+      const lang = typeof currentMassLanguage === "function" ? currentMassLanguage() : "";
+      if (lang === "tagalog" || lang === "cebuano") return "apostles";
+      return "nicene";
+    }
+
+    function computeSeasonRiteDefaults(preview) {
+      const data = preview || {};
+      const season = typeof previewSeasonKey === "function"
+        ? previewSeasonKey(data)
+        : String(data.season || "ordinary_time").toLowerCase().replace(/\s+/g, "_");
+      const dateStr = String(
+        data.__previewDate || data.date || data.mass_date
+        || (($("mass-date") && $("mass-date").value) || "")
+      ).trim().slice(0, 10);
+      let isSunday = false;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        const parts = dateStr.split("-").map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        isSunday = dt.getDay() === 0;
+      }
+      const titleBlob = [data.title || "", data.celebration || ""].join(" ");
+      const elevated = SEASON_RITE_ELEVATED_RE.test(titleBlob);
+      const gloriaPref = preferredGloriaLanguage();
+      let gloriaChoice = "none";
+      let gloriaReason = "weekday";
+      if ((season === "advent" || season === "lent") && !elevated) {
+        gloriaChoice = "none";
+        gloriaReason = "omitted_" + season;
+      } else if (season === "christmas" || season === "easter" || season === "pentecost") {
+        gloriaChoice = gloriaPref;
+        gloriaReason = "season_" + season;
+      } else if (elevated) {
+        gloriaChoice = gloriaPref;
+        gloriaReason = "elevated_celebration";
+      } else if (isSunday) {
+        gloriaChoice = gloriaPref;
+        gloriaReason = "sunday";
+      } else {
+        gloriaChoice = "none";
+        gloriaReason = "weekday";
+      }
+      const creedMode = (isSunday || elevated) ? "on" : "none";
+      const creedReason = elevated ? "elevated_celebration" : (isSunday ? "sunday" : "weekday");
+      const acclamation = season === "lent" ? "lenten" : "alleluia";
+      return {
+        season: season,
+        gloria_choice: gloriaChoice,
+        creed_mode: creedMode,
+        gospel_acclamation_style: acclamation,
+        gloria_reason: gloriaReason,
+        creed_reason: creedReason,
+        is_sunday: isSunday,
+        elevated: elevated,
+      };
+    }
+
+    function applySeasonalRiteDefaults(preview, opts) {
+      const o = opts || {};
+      bindSeasonRiteUserOverrides();
+      if (massDraftRestoring && !o.force) return false;
+      const data = preview || flowPreviewData;
+      if (!data) return false;
+      const dateStr = String(
+        data.__previewDate || data.date
+        || (($("mass-date") && $("mass-date").value) || "")
+      ).trim().slice(0, 10);
+      if (!dateStr) return false;
+      const seasonKey = typeof previewSeasonKey === "function"
+        ? previewSeasonKey(data)
+        : String(data.season || "").toLowerCase();
+      const stamp = dateStr + "|" + seasonKey;
+      if (seasonRiteStamp !== stamp) {
+        seasonRiteStamp = stamp;
+        seasonRiteUserTouched = { gloria: false, creed: false };
+      }
+      const defaults = computeSeasonRiteDefaults(data);
+      window.__seasonRiteDefaults = defaults;
+      let changed = false;
+      seasonRiteApplying = true;
+      try {
+        if (!seasonRiteUserTouched.gloria || o.force) {
+          const gloriaSel = $("flow-gloria-choice");
+          const wantGloria = defaults.gloria_choice === "none" ? "none" : preferredGloriaLanguage();
+          if (gloriaSel && String(gloriaSel.value || "") !== wantGloria) {
+            if (typeof setMassBuilderFieldValue === "function") {
+              setMassBuilderFieldValue("flow-gloria-choice", wantGloria);
+            } else {
+              gloriaSel.value = wantGloria;
+            }
+            gloriaSel.dispatchEvent(new Event("change", { bubbles: true }));
+            if (wantGloria === "none" && window.massRiteVideoMode) {
+              window.massRiteVideoMode.gloria = false;
+            }
+            changed = true;
+          }
+        }
+        if (!seasonRiteUserTouched.creed || o.force) {
+          const creedSel = $("flow-creed-choice");
+          if (creedSel) {
+            const cur = String(creedSel.value || "");
+            if (defaults.creed_mode === "none") {
+              if (cur !== "none") {
+                if (typeof setMassBuilderFieldValue === "function") {
+                  setMassBuilderFieldValue("flow-creed-choice", "none");
+                } else {
+                  creedSel.value = "none";
+                }
+                creedSel.dispatchEvent(new Event("change", { bubbles: true }));
+                changed = true;
+              }
+            } else if (cur === "none" || !cur) {
+              const form = preferredCreedForm();
+              if (typeof setMassBuilderFieldValue === "function") {
+                setMassBuilderFieldValue("flow-creed-choice", form);
+              } else {
+                creedSel.value = form;
+              }
+              creedSel.dispatchEvent(new Event("change", { bubbles: true }));
+              changed = true;
+            }
+          }
+        }
+      } finally {
+        seasonRiteApplying = false;
+      }
+      if (changed) {
+        try { document.dispatchEvent(new CustomEvent("mw:aside-refresh")); } catch (_e) { /* ignore */ }
+        if (typeof scheduleMassBuilderDraftAutoSave === "function") {
+          scheduleMassBuilderDraftAutoSave();
+        }
+      }
+      return changed;
+    }
+    window.applySeasonalRiteDefaults = applySeasonalRiteDefaults;
+    window.computeSeasonRiteDefaults = computeSeasonRiteDefaults;
+
     function hideMassHabitsBanner() {
       const banner = $("mw-habits-banner");
       if (banner) banner.hidden = true;
@@ -29860,6 +30282,8 @@
         if (typeof renderMassSongPlan === "function") renderMassSongPlan();
         if (typeof renderMassSummarySidebar === "function") renderMassSummarySidebar();
       }
+      // Season rules still win for Gloria (Advent/Lent omit) after Quick Mass habits.
+      applySeasonalRiteDefaults(flowPreviewData, { force: true });
       hideMassHabitsBanner();
       if (window.MassWizard && typeof window.MassWizard.setStep === "function") {
         window.MassWizard.setStep(7);
@@ -29976,7 +30400,11 @@
             applyGospelMoodDefaultsToSongPlan();
           }
           window.__massSongPlanPreviewDate = date;
-          maybeApplyMassHabits(date).catch(function () { /* habits optional */ });
+          // Advent/Lent → No Gloria (etc.) before habits; re-apply after so Gloria wins.
+          applySeasonalRiteDefaults(flowPreviewData);
+          maybeApplyMassHabits(date)
+            .then(function () { applySeasonalRiteDefaults(flowPreviewData); })
+            .catch(function () { applySeasonalRiteDefaults(flowPreviewData); });
         }
         rebuildMassPlanSongPool();
         renderMassSongPlan();
@@ -30092,18 +30520,412 @@
       return d.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
     }
 
-    async function uploadMassImage(file, endpoint) {
+    async function uploadMassImage(file, endpoint, opts) {
       if (!guardFullAppAction()) throw new Error("Upload not allowed for this account.");
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch(endpoint, { method: "POST", body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const message = data.detail || data.error || res.statusText;
-        throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+      const o = opts || {};
+      const onProgress = typeof o.onProgress === "function" ? o.onProgress : null;
+      // Always send auth — window.fetch is patched by VerbumAuth, but XHR is not.
+      let authHeaders = {};
+      try {
+        const auth = window.VerbumAuth;
+        if (auth && typeof auth.getAuthHeaders === "function") {
+          authHeaders = await auth.getAuthHeaders();
+        }
+      } catch (_e) {
+        authHeaders = {};
       }
-      return data.basename;
+      if (!onProgress) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch(endpoint, { method: "POST", headers: authHeaders, body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const message = data.detail || data.error || res.statusText;
+          throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+        }
+        return data.basename;
+      }
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const fd = new FormData();
+        fd.append("file", file);
+        xhr.open("POST", endpoint);
+        Object.keys(authHeaders || {}).forEach((key) => {
+          const val = authHeaders[key];
+          if (val != null && val !== "") xhr.setRequestHeader(key, String(val));
+        });
+        xhr.upload.onprogress = (evt) => {
+          if (!evt.lengthComputable) {
+            onProgress({ percent: null, loaded: evt.loaded, total: evt.total || 0 });
+            return;
+          }
+          const pct = Math.max(0, Math.min(100, Math.round((evt.loaded / evt.total) * 100)));
+          onProgress({ percent: pct, loaded: evt.loaded, total: evt.total });
+        };
+        xhr.onload = () => {
+          let data = {};
+          try { data = JSON.parse(xhr.responseText || "{}"); } catch (_e) { data = {}; }
+          if (xhr.status >= 200 && xhr.status < 300 && data.basename) {
+            onProgress({ percent: 100, loaded: 1, total: 1 });
+            resolve(data.basename);
+            return;
+          }
+          const message = data.detail || data.error || xhr.statusText || "Upload failed";
+          reject(new Error(typeof message === "string" ? message : JSON.stringify(message)));
+        };
+        xhr.onerror = () => reject(new Error("Upload failed — check your connection."));
+        xhr.onabort = () => reject(new Error("Upload cancelled."));
+        xhr.send(fd);
+      });
     }
+
+    var massPosterUploadState = {
+      dividerBasename: "",
+      announcementBasenames: [],
+      dividerObjectUrl: "",
+      announcementObjectUrls: [],
+    };
+
+    function revokeMassPosterObjectUrl(kind) {
+      if (kind === "announcement") {
+        (massPosterUploadState.announcementObjectUrls || []).forEach((url) => {
+          try { URL.revokeObjectURL(url); } catch (_e) { /* ignore */ }
+        });
+        massPosterUploadState.announcementObjectUrls = [];
+        return;
+      }
+      const url = massPosterUploadState.dividerObjectUrl;
+      if (url) {
+        try { URL.revokeObjectURL(url); } catch (_e) { /* ignore */ }
+        massPosterUploadState.dividerObjectUrl = "";
+      }
+    }
+
+    function setMassPosterProgress(kind, percent) {
+      const progress = $(kind === "announcement" ? "flow-announcement-progress" : "flow-divider-progress");
+      const fill = $(kind === "announcement" ? "flow-announcement-progress-fill" : "flow-divider-progress-fill");
+      if (!progress || !fill) return;
+      const track = progress.querySelector(".flow-poster-upload-progress__track");
+      if (percent == null) {
+        progress.hidden = true;
+        fill.style.width = "0%";
+        if (track) track.setAttribute("aria-valuenow", "0");
+        return;
+      }
+      progress.hidden = false;
+      const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      fill.style.width = pct + "%";
+      if (track) track.setAttribute("aria-valuenow", String(pct));
+    }
+
+    function clearAnnouncementThumbStrip() {
+      const thumbs = $("flow-announcement-poster-thumbs");
+      const zone = $("flow-announcement-poster-zone");
+      if (thumbs) {
+        thumbs.innerHTML = "";
+        thumbs.hidden = true;
+      }
+      if (zone) zone.classList.remove("has-thumbs");
+    }
+
+    function setMassPosterDropPreview(kind, fileOrUrlOrFiles) {
+      const preview = $(kind === "announcement" ? "flow-announcement-poster-preview" : "flow-divider-poster-preview");
+      const zone = $(kind === "announcement" ? "flow-announcement-poster-zone" : "flow-divider-poster-zone");
+      const hint = $(kind === "announcement" ? "flow-announcement-poster-hint" : "flow-divider-poster-hint");
+      revokeMassPosterObjectUrl(kind);
+      if (!preview || !zone) return;
+
+      const files = Array.isArray(fileOrUrlOrFiles)
+        ? fileOrUrlOrFiles.filter(Boolean)
+        : (fileOrUrlOrFiles ? [fileOrUrlOrFiles] : []);
+
+      if (!files.length) {
+        preview.hidden = true;
+        preview.removeAttribute("src");
+        zone.classList.remove("has-preview");
+        if (kind === "announcement") clearAnnouncementThumbStrip();
+        if (hint) hint.textContent = "Drag & drop or click to upload";
+        return;
+      }
+
+      // Announcement supports multiple files — show a thumbnail strip.
+      if (kind === "announcement" && files.length > 1) {
+        const thumbs = $("flow-announcement-poster-thumbs");
+        preview.hidden = true;
+        preview.removeAttribute("src");
+        clearAnnouncementThumbStrip();
+        if (thumbs && typeof URL.createObjectURL === "function") {
+          const urls = [];
+          files.slice(0, 8).forEach((file) => {
+            if (!file || typeof file === "string") return;
+            const url = URL.createObjectURL(file);
+            urls.push(url);
+            const img = document.createElement("img");
+            img.className = "flow-poster-drop__thumb";
+            img.alt = "";
+            img.src = url;
+            thumbs.appendChild(img);
+          });
+          massPosterUploadState.announcementObjectUrls = urls;
+          thumbs.hidden = false;
+          zone.classList.add("has-preview");
+          zone.classList.add("has-thumbs");
+        }
+        if (hint) hint.textContent = "Add or replace images";
+        return;
+      }
+
+      clearAnnouncementThumbStrip();
+      const first = files[0];
+      let url = "";
+      if (typeof first === "string") {
+        url = first;
+      } else if (first && typeof URL.createObjectURL === "function") {
+        url = URL.createObjectURL(first);
+        if (kind === "announcement") massPosterUploadState.announcementObjectUrls = [url];
+        else massPosterUploadState.dividerObjectUrl = url;
+      }
+      if (!url) return;
+      preview.src = url;
+      preview.hidden = false;
+      zone.classList.add("has-preview");
+      if (hint) hint.textContent = kind === "announcement" ? "Add or replace images" : "Replace image";
+    }
+
+    function setMassPosterFieldState(kind, state, message) {
+      const host = document.querySelector('.flow-poster-file[data-poster-upload="' + kind + '"]');
+      const status = $(kind === "announcement" ? "flow-announcement-status" : "flow-divider-status");
+      const clearBtn = $(kind === "announcement" ? "flow-announcement-poster-clear" : "flow-divider-poster-clear");
+      if (host) {
+        host.classList.toggle("is-uploading", state === "uploading");
+        host.classList.toggle("is-ready", state === "ready");
+        host.classList.toggle("is-error", state === "error");
+      }
+      if (status && message != null) status.textContent = message;
+      if (clearBtn) clearBtn.hidden = !(state === "ready" || state === "error" || state === "local");
+    }
+
+    var pendingPosterClearKind = "";
+
+    function closeMassPosterClearModal() {
+      pendingPosterClearKind = "";
+      if (typeof setUiOverlayOpen === "function") setUiOverlayOpen($("mw-poster-clear-modal"), false);
+    }
+
+    function openMassPosterClearModal(kind) {
+      pendingPosterClearKind = kind === "announcement" ? "announcement" : "divider";
+      const title = $("mw-poster-clear-title");
+      const desc = $("mw-poster-clear-desc");
+      if (title) {
+        title.textContent = pendingPosterClearKind === "announcement"
+          ? "Remove announcement posters?"
+          : "Remove uploaded divider?";
+      }
+      if (desc) {
+        desc.textContent = pendingPosterClearKind === "announcement"
+          ? "This removes the announcement images from this Mass. You can upload others anytime."
+          : "This removes the custom divider image from this Mass. You can upload another anytime.";
+      }
+      if (typeof setUiOverlayOpen === "function") {
+        setUiOverlayOpen($("mw-poster-clear-modal"), true);
+        requestAnimationFrame(() => $("mw-poster-clear-cancel") && $("mw-poster-clear-cancel").focus());
+      }
+    }
+
+    function clearMassPosterUpload(kind) {
+      const input = $(kind === "announcement" ? "flow-announcement-posters" : "flow-divider-poster");
+      if (input) input.value = "";
+      if (kind === "announcement") massPosterUploadState.announcementBasenames = [];
+      else massPosterUploadState.dividerBasename = "";
+      setMassPosterDropPreview(kind, null);
+      setMassPosterProgress(kind, null);
+      setMassPosterFieldState(
+        kind,
+        "idle",
+        kind === "announcement"
+          ? "Optional announcement slides for this Mass."
+          : "Optional override for this Mass — not the style carousel above."
+      );
+      try { document.dispatchEvent(new CustomEvent("mw:aside-refresh")); } catch (_e) { /* ignore */ }
+      if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
+    }
+
+    function openMassUploadedPosterExpand(url, titleText) {
+      const src = String(url || "").trim();
+      if (!src) return;
+      const modal = $("mw-weekly-poster-expand-modal");
+      const img = $("mw-weekly-poster-expand-img");
+      const title = $("mw-weekly-poster-expand-title");
+      if (!modal || !img) return;
+      if (title) title.textContent = titleText || "Uploaded poster";
+      img.src = src;
+      img.alt = titleText || "Uploaded poster preview";
+      if (typeof setUiOverlayOpen === "function") setUiOverlayOpen(modal, true);
+    }
+    window.openMassUploadedPosterExpand = openMassUploadedPosterExpand;
+
+    function formatPosterUploadLabel(file) {
+      if (!file) return "image";
+      const name = String(file.name || "image").trim() || "image";
+      const short = name.length > 42 ? (name.slice(0, 39) + "…") : name;
+      const kb = Math.max(1, Math.round((Number(file.size) || 0) / 1024));
+      return short + " · " + kb + " KB";
+    }
+
+    async function handleMassPosterFileChange(kind, input) {
+      const files = input && input.files ? Array.prototype.slice.call(input.files) : [];
+      if (!files.length) {
+        clearMassPosterUpload(kind);
+        return;
+      }
+      const first = files[0];
+      setMassPosterDropPreview(kind, kind === "announcement" ? files : first);
+      setMassPosterProgress(kind, 0);
+      setMassPosterFieldState(
+        kind,
+        "uploading",
+        kind === "announcement" && files.length > 1
+          ? ("Uploading 1 of " + files.length + " · " + formatPosterUploadLabel(first) + "…")
+          : ("Uploading " + formatPosterUploadLabel(first) + "…")
+      );
+      try {
+        if (kind === "divider") {
+          const basename = await uploadMassImage(first, "/api/upload/mass-divider", {
+            onProgress: (p) => setMassPosterProgress("divider", p.percent == null ? 15 : p.percent),
+          });
+          massPosterUploadState.dividerBasename = String(basename || "");
+          setMassPosterProgress("divider", 100);
+          setMassPosterFieldState("divider", "ready", "Uploaded · " + formatPosterUploadLabel(first));
+          setTimeout(() => setMassPosterProgress("divider", null), 700);
+        } else {
+          const basenames = [];
+          for (let i = 0; i < files.length; i += 1) {
+            const file = files[i];
+            const basePct = Math.round((i / files.length) * 100);
+            setMassPosterFieldState(
+              "announcement",
+              "uploading",
+              "Uploading " + (i + 1) + " of " + files.length + " · " + formatPosterUploadLabel(file) + "…"
+            );
+            const basename = await uploadMassImage(file, "/api/upload/announcement-slide", {
+              onProgress: (p) => {
+                const local = p.percent == null ? 20 : p.percent;
+                const overall = Math.round(basePct + (local / files.length));
+                setMassPosterProgress("announcement", overall);
+              },
+            });
+            if (basename) basenames.push(String(basename));
+          }
+          massPosterUploadState.announcementBasenames = basenames;
+          setMassPosterProgress("announcement", 100);
+          setMassPosterFieldState(
+            "announcement",
+            "ready",
+            basenames.length === 1
+              ? ("Uploaded · " + formatPosterUploadLabel(first))
+              : ("Uploaded · " + basenames.length + " posters")
+          );
+          setTimeout(() => setMassPosterProgress("announcement", null), 700);
+        }
+        try { document.dispatchEvent(new CustomEvent("mw:aside-refresh")); } catch (_e) { /* ignore */ }
+        if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
+      } catch (err) {
+        setMassPosterProgress(kind, null);
+        setMassPosterFieldState(
+          kind,
+          "error",
+          (err && err.message) ? String(err.message) : "Upload failed. Try again."
+        );
+        if (kind === "divider") massPosterUploadState.dividerBasename = "";
+        else massPosterUploadState.announcementBasenames = [];
+      }
+    }
+
+    function initMassPosterUploads() {
+      if (window.__massPosterUploadsBound) return;
+      window.__massPosterUploadsBound = true;
+      const dividerInput = $("flow-divider-poster");
+      const annInput = $("flow-announcement-posters");
+      const dividerClear = $("flow-divider-poster-clear");
+      const annClear = $("flow-announcement-poster-clear");
+      if (dividerInput) {
+        dividerInput.addEventListener("change", () => {
+          void handleMassPosterFileChange("divider", dividerInput);
+        });
+      }
+      if (annInput) {
+        annInput.addEventListener("change", () => {
+          void handleMassPosterFileChange("announcement", annInput);
+        });
+      }
+      if (dividerClear) {
+        dividerClear.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openMassPosterClearModal("divider");
+        });
+      }
+      if (annClear) {
+        annClear.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openMassPosterClearModal("announcement");
+        });
+      }
+      const clearConfirm = $("mw-poster-clear-confirm");
+      if (clearConfirm && clearConfirm.dataset.bound !== "1") {
+        clearConfirm.dataset.bound = "1";
+        clearConfirm.addEventListener("click", () => {
+          const kind = pendingPosterClearKind;
+          closeMassPosterClearModal();
+          if (kind) clearMassPosterUpload(kind);
+        });
+      }
+      [
+        ["mw-poster-clear-backdrop", closeMassPosterClearModal],
+        ["mw-poster-clear-close", closeMassPosterClearModal],
+        ["mw-poster-clear-cancel", closeMassPosterClearModal],
+      ].forEach(([id, fn]) => {
+        const el = $(id);
+        if (!el || el.dataset.bound === "1") return;
+        el.dataset.bound = "1";
+        el.addEventListener("click", fn);
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        const modal = $("mw-poster-clear-modal");
+        if (modal && modal.classList.contains("is-open")) closeMassPosterClearModal();
+      });
+      // Drag highlight on drop zones.
+      document.querySelectorAll(".flow-poster-file[data-poster-upload]").forEach((host) => {
+        const zone = host.querySelector(".flow-poster-drop__zone");
+        if (!zone || zone.dataset.dragBound === "1") return;
+        zone.dataset.dragBound = "1";
+        ["dragenter", "dragover"].forEach((evt) => {
+          zone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            host.classList.add("is-dragover");
+          });
+        });
+        ["dragleave", "drop"].forEach((evt) => {
+          zone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            host.classList.remove("is-dragover");
+          });
+        });
+      });
+    }
+    window.initMassPosterUploads = initMassPosterUploads;
+    window.getMassPosterUploadState = function () {
+      return {
+        dividerBasename: massPosterUploadState.dividerBasename || "",
+        announcementBasenames: (massPosterUploadState.announcementBasenames || []).slice(),
+        dividerPreviewUrl: massPosterUploadState.dividerObjectUrl || "",
+        announcementPreviewUrls: (massPosterUploadState.announcementObjectUrls || []).slice(),
+      };
+    };
 
     var massGenProgressState = {
       steps: [],
@@ -30655,6 +31477,7 @@
         });
       });
       initWeeklyStylePosters();
+      if (typeof initMassPosterUploads === "function") initMassPosterUploads();
     }
 
     var weeklyPosterAutoTimer = 0;
@@ -34754,10 +35577,14 @@
 
         const divIn = $("flow-divider-poster");
         const annIn = $("flow-announcement-posters");
-        const hasUpload = !!(
-          (divIn && divIn.files && divIn.files[0]) ||
-          (annIn && annIn.files && annIn.files.length)
-        );
+        const earlyUploads = typeof window.getMassPosterUploadState === "function"
+          ? window.getMassPosterUploadState()
+          : { dividerBasename: "", announcementBasenames: [] };
+        const hasEarlyDivider = !!(earlyUploads && earlyUploads.dividerBasename);
+        const hasEarlyAnn = !!(earlyUploads && earlyUploads.announcementBasenames && earlyUploads.announcementBasenames.length);
+        const hasPendingDividerFile = !!(divIn && divIn.files && divIn.files[0]);
+        const hasPendingAnnFiles = !!(annIn && annIn.files && annIn.files.length);
+        const hasUpload = !!(hasEarlyDivider || hasEarlyAnn || hasPendingDividerFile || hasPendingAnnFiles);
         let genSteps = buildMassGenStepList({
           hasUpload,
           useAi: body.include_ai_mass_poster,
@@ -34773,14 +35600,14 @@
         advanceMassGenStep(1);
         advanceMassGenStep(2);
 
-        let divider_bn = null;
-        if (divIn && divIn.files && divIn.files[0]) {
+        let divider_bn = hasEarlyDivider ? String(earlyUploads.dividerBasename) : null;
+        if (!divider_bn && hasPendingDividerFile) {
           const uploadIdx = massGenStepIndex("Adding your artwork");
           advanceMassGenStep(uploadIdx >= 0 ? uploadIdx : 3, { message: "Adding your artwork…" });
           divider_bn = await uploadMassImage(divIn.files[0], "/api/upload/mass-divider");
         }
-        const ann_bns = [];
-        if (annIn && annIn.files && annIn.files.length) {
+        const ann_bns = hasEarlyAnn ? earlyUploads.announcementBasenames.slice() : [];
+        if (!ann_bns.length && hasPendingAnnFiles) {
           const uploadIdx = massGenStepIndex("Adding your artwork");
           if (uploadIdx >= 0) advanceMassGenStep(uploadIdx, { message: "Adding your artwork…" });
           for (let i = 0; i < annIn.files.length; i++) {

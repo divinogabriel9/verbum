@@ -2785,6 +2785,181 @@
     var massHabitsCacheDate = "";
     var massHabitsDismissedForDate = "";
 
+    // Season-aware Gloria / Creed defaults (Advent+Lent → No Gloria, etc.).
+    var SEASON_RITE_ELEVATED_RE = /\bsolemnity\b|\bfeast of\b|\bpalm sunday\b|\bpassion of the lord\b|\bpassion sunday\b|\bholy thursday\b|evening mass of the lord'?s supper|\beaster vigil\b|\bimmaculate conception\b|\bannunciation\b|\bjoseph,?\s+spouse\b|\bst\.?\s*joseph\b|\bsaint joseph\b|\bpresentation of the lord\b|\bbaptism of the lord\b|\bepiphany\b|\bascension\b|\btrinity sunday\b|\bcorpus christi\b|\ball saints\b|\bassumption\b|\bsacred heart\b|\bchrist the king\b|\bholy family\b|mary,?\s+mother of god|\bour lady of\b|\bdedication of\b|\bnativity of\b/i;
+    var seasonRiteStamp = "";
+    var seasonRiteApplying = false;
+    var seasonRiteUserTouched = { gloria: false, creed: false };
+
+    function bindSeasonRiteUserOverrides() {
+      if (window.__seasonRiteOverrideBound) return;
+      window.__seasonRiteOverrideBound = true;
+      document.addEventListener("change", (e) => {
+        if (seasonRiteApplying) return;
+        const t = e.target;
+        if (!t || !t.id) return;
+        if (t.id === "flow-gloria-choice") seasonRiteUserTouched.gloria = true;
+        if (t.id === "flow-creed-choice") seasonRiteUserTouched.creed = true;
+      });
+    }
+
+    function preferredGloriaLanguage() {
+      try {
+        const map = typeof readMassPinnedDefaults === "function" ? readMassPinnedDefaults() : {};
+        const pinned = String((map && map["flow-gloria-choice"]) || "").trim();
+        if (pinned === "english" || pinned === "latin") return pinned;
+      } catch (_e) { /* ignore */ }
+      const sel = $("flow-gloria-choice");
+      const cur = sel ? String(sel.value || "").trim() : "";
+      if (cur === "english" || cur === "latin") return cur;
+      return "english";
+    }
+
+    function preferredCreedForm() {
+      const sel = $("flow-creed-choice");
+      const cur = sel ? String(sel.value || "").trim() : "";
+      if (cur === "nicene" || cur === "apostles") return cur;
+      try {
+        const map = typeof readMassPinnedDefaults === "function" ? readMassPinnedDefaults() : {};
+        const pinned = String((map && map["flow-creed-choice"]) || "").trim();
+        if (pinned === "nicene" || pinned === "apostles") return pinned;
+      } catch (_e) { /* ignore */ }
+      const lang = typeof currentMassLanguage === "function" ? currentMassLanguage() : "";
+      if (lang === "tagalog" || lang === "cebuano") return "apostles";
+      return "nicene";
+    }
+
+    function computeSeasonRiteDefaults(preview) {
+      const data = preview || {};
+      const season = typeof previewSeasonKey === "function"
+        ? previewSeasonKey(data)
+        : String(data.season || "ordinary_time").toLowerCase().replace(/\s+/g, "_");
+      const dateStr = String(
+        data.__previewDate || data.date || data.mass_date
+        || (($("mass-date") && $("mass-date").value) || "")
+      ).trim().slice(0, 10);
+      let isSunday = false;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        const parts = dateStr.split("-").map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        isSunday = dt.getDay() === 0;
+      }
+      const titleBlob = [data.title || "", data.celebration || ""].join(" ");
+      const elevated = SEASON_RITE_ELEVATED_RE.test(titleBlob);
+      const gloriaPref = preferredGloriaLanguage();
+      let gloriaChoice = "none";
+      let gloriaReason = "weekday";
+      if ((season === "advent" || season === "lent") && !elevated) {
+        gloriaChoice = "none";
+        gloriaReason = "omitted_" + season;
+      } else if (season === "christmas" || season === "easter" || season === "pentecost") {
+        gloriaChoice = gloriaPref;
+        gloriaReason = "season_" + season;
+      } else if (elevated) {
+        gloriaChoice = gloriaPref;
+        gloriaReason = "elevated_celebration";
+      } else if (isSunday) {
+        gloriaChoice = gloriaPref;
+        gloriaReason = "sunday";
+      } else {
+        gloriaChoice = "none";
+        gloriaReason = "weekday";
+      }
+      const creedMode = (isSunday || elevated) ? "on" : "none";
+      const creedReason = elevated ? "elevated_celebration" : (isSunday ? "sunday" : "weekday");
+      const acclamation = season === "lent" ? "lenten" : "alleluia";
+      return {
+        season: season,
+        gloria_choice: gloriaChoice,
+        creed_mode: creedMode,
+        gospel_acclamation_style: acclamation,
+        gloria_reason: gloriaReason,
+        creed_reason: creedReason,
+        is_sunday: isSunday,
+        elevated: elevated,
+      };
+    }
+
+    function applySeasonalRiteDefaults(preview, opts) {
+      const o = opts || {};
+      bindSeasonRiteUserOverrides();
+      if (massDraftRestoring && !o.force) return false;
+      const data = preview || flowPreviewData;
+      if (!data) return false;
+      const dateStr = String(
+        data.__previewDate || data.date
+        || (($("mass-date") && $("mass-date").value) || "")
+      ).trim().slice(0, 10);
+      if (!dateStr) return false;
+      const seasonKey = typeof previewSeasonKey === "function"
+        ? previewSeasonKey(data)
+        : String(data.season || "").toLowerCase();
+      const stamp = dateStr + "|" + seasonKey;
+      if (seasonRiteStamp !== stamp) {
+        seasonRiteStamp = stamp;
+        seasonRiteUserTouched = { gloria: false, creed: false };
+      }
+      const defaults = computeSeasonRiteDefaults(data);
+      window.__seasonRiteDefaults = defaults;
+      let changed = false;
+      seasonRiteApplying = true;
+      try {
+        if (!seasonRiteUserTouched.gloria || o.force) {
+          const gloriaSel = $("flow-gloria-choice");
+          const wantGloria = defaults.gloria_choice === "none" ? "none" : preferredGloriaLanguage();
+          if (gloriaSel && String(gloriaSel.value || "") !== wantGloria) {
+            if (typeof setMassBuilderFieldValue === "function") {
+              setMassBuilderFieldValue("flow-gloria-choice", wantGloria);
+            } else {
+              gloriaSel.value = wantGloria;
+            }
+            gloriaSel.dispatchEvent(new Event("change", { bubbles: true }));
+            if (wantGloria === "none" && window.massRiteVideoMode) {
+              window.massRiteVideoMode.gloria = false;
+            }
+            changed = true;
+          }
+        }
+        if (!seasonRiteUserTouched.creed || o.force) {
+          const creedSel = $("flow-creed-choice");
+          if (creedSel) {
+            const cur = String(creedSel.value || "");
+            if (defaults.creed_mode === "none") {
+              if (cur !== "none") {
+                if (typeof setMassBuilderFieldValue === "function") {
+                  setMassBuilderFieldValue("flow-creed-choice", "none");
+                } else {
+                  creedSel.value = "none";
+                }
+                creedSel.dispatchEvent(new Event("change", { bubbles: true }));
+                changed = true;
+              }
+            } else if (cur === "none" || !cur) {
+              const form = preferredCreedForm();
+              if (typeof setMassBuilderFieldValue === "function") {
+                setMassBuilderFieldValue("flow-creed-choice", form);
+              } else {
+                creedSel.value = form;
+              }
+              creedSel.dispatchEvent(new Event("change", { bubbles: true }));
+              changed = true;
+            }
+          }
+        }
+      } finally {
+        seasonRiteApplying = false;
+      }
+      if (changed) {
+        try { document.dispatchEvent(new CustomEvent("mw:aside-refresh")); } catch (_e) { /* ignore */ }
+        if (typeof scheduleMassBuilderDraftAutoSave === "function") {
+          scheduleMassBuilderDraftAutoSave();
+        }
+      }
+      return changed;
+    }
+    window.applySeasonalRiteDefaults = applySeasonalRiteDefaults;
+    window.computeSeasonRiteDefaults = computeSeasonRiteDefaults;
+
     function hideMassHabitsBanner() {
       const banner = $("mw-habits-banner");
       if (banner) banner.hidden = true;
@@ -2965,6 +3140,8 @@
         if (typeof renderMassSongPlan === "function") renderMassSongPlan();
         if (typeof renderMassSummarySidebar === "function") renderMassSummarySidebar();
       }
+      // Season rules still win for Gloria (Advent/Lent omit) after Quick Mass habits.
+      applySeasonalRiteDefaults(flowPreviewData, { force: true });
       hideMassHabitsBanner();
       if (window.MassWizard && typeof window.MassWizard.setStep === "function") {
         window.MassWizard.setStep(7);
@@ -3081,7 +3258,11 @@
             applyGospelMoodDefaultsToSongPlan();
           }
           window.__massSongPlanPreviewDate = date;
-          maybeApplyMassHabits(date).catch(function () { /* habits optional */ });
+          // Advent/Lent → No Gloria (etc.) before habits; re-apply after so Gloria wins.
+          applySeasonalRiteDefaults(flowPreviewData);
+          maybeApplyMassHabits(date)
+            .then(function () { applySeasonalRiteDefaults(flowPreviewData); })
+            .catch(function () { applySeasonalRiteDefaults(flowPreviewData); });
         }
         rebuildMassPlanSongPool();
         renderMassSongPlan();
@@ -3197,18 +3378,412 @@
       return d.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
     }
 
-    async function uploadMassImage(file, endpoint) {
+    async function uploadMassImage(file, endpoint, opts) {
       if (!guardFullAppAction()) throw new Error("Upload not allowed for this account.");
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch(endpoint, { method: "POST", body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const message = data.detail || data.error || res.statusText;
-        throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+      const o = opts || {};
+      const onProgress = typeof o.onProgress === "function" ? o.onProgress : null;
+      // Always send auth — window.fetch is patched by VerbumAuth, but XHR is not.
+      let authHeaders = {};
+      try {
+        const auth = window.VerbumAuth;
+        if (auth && typeof auth.getAuthHeaders === "function") {
+          authHeaders = await auth.getAuthHeaders();
+        }
+      } catch (_e) {
+        authHeaders = {};
       }
-      return data.basename;
+      if (!onProgress) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch(endpoint, { method: "POST", headers: authHeaders, body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const message = data.detail || data.error || res.statusText;
+          throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+        }
+        return data.basename;
+      }
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const fd = new FormData();
+        fd.append("file", file);
+        xhr.open("POST", endpoint);
+        Object.keys(authHeaders || {}).forEach((key) => {
+          const val = authHeaders[key];
+          if (val != null && val !== "") xhr.setRequestHeader(key, String(val));
+        });
+        xhr.upload.onprogress = (evt) => {
+          if (!evt.lengthComputable) {
+            onProgress({ percent: null, loaded: evt.loaded, total: evt.total || 0 });
+            return;
+          }
+          const pct = Math.max(0, Math.min(100, Math.round((evt.loaded / evt.total) * 100)));
+          onProgress({ percent: pct, loaded: evt.loaded, total: evt.total });
+        };
+        xhr.onload = () => {
+          let data = {};
+          try { data = JSON.parse(xhr.responseText || "{}"); } catch (_e) { data = {}; }
+          if (xhr.status >= 200 && xhr.status < 300 && data.basename) {
+            onProgress({ percent: 100, loaded: 1, total: 1 });
+            resolve(data.basename);
+            return;
+          }
+          const message = data.detail || data.error || xhr.statusText || "Upload failed";
+          reject(new Error(typeof message === "string" ? message : JSON.stringify(message)));
+        };
+        xhr.onerror = () => reject(new Error("Upload failed — check your connection."));
+        xhr.onabort = () => reject(new Error("Upload cancelled."));
+        xhr.send(fd);
+      });
     }
+
+    var massPosterUploadState = {
+      dividerBasename: "",
+      announcementBasenames: [],
+      dividerObjectUrl: "",
+      announcementObjectUrls: [],
+    };
+
+    function revokeMassPosterObjectUrl(kind) {
+      if (kind === "announcement") {
+        (massPosterUploadState.announcementObjectUrls || []).forEach((url) => {
+          try { URL.revokeObjectURL(url); } catch (_e) { /* ignore */ }
+        });
+        massPosterUploadState.announcementObjectUrls = [];
+        return;
+      }
+      const url = massPosterUploadState.dividerObjectUrl;
+      if (url) {
+        try { URL.revokeObjectURL(url); } catch (_e) { /* ignore */ }
+        massPosterUploadState.dividerObjectUrl = "";
+      }
+    }
+
+    function setMassPosterProgress(kind, percent) {
+      const progress = $(kind === "announcement" ? "flow-announcement-progress" : "flow-divider-progress");
+      const fill = $(kind === "announcement" ? "flow-announcement-progress-fill" : "flow-divider-progress-fill");
+      if (!progress || !fill) return;
+      const track = progress.querySelector(".flow-poster-upload-progress__track");
+      if (percent == null) {
+        progress.hidden = true;
+        fill.style.width = "0%";
+        if (track) track.setAttribute("aria-valuenow", "0");
+        return;
+      }
+      progress.hidden = false;
+      const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      fill.style.width = pct + "%";
+      if (track) track.setAttribute("aria-valuenow", String(pct));
+    }
+
+    function clearAnnouncementThumbStrip() {
+      const thumbs = $("flow-announcement-poster-thumbs");
+      const zone = $("flow-announcement-poster-zone");
+      if (thumbs) {
+        thumbs.innerHTML = "";
+        thumbs.hidden = true;
+      }
+      if (zone) zone.classList.remove("has-thumbs");
+    }
+
+    function setMassPosterDropPreview(kind, fileOrUrlOrFiles) {
+      const preview = $(kind === "announcement" ? "flow-announcement-poster-preview" : "flow-divider-poster-preview");
+      const zone = $(kind === "announcement" ? "flow-announcement-poster-zone" : "flow-divider-poster-zone");
+      const hint = $(kind === "announcement" ? "flow-announcement-poster-hint" : "flow-divider-poster-hint");
+      revokeMassPosterObjectUrl(kind);
+      if (!preview || !zone) return;
+
+      const files = Array.isArray(fileOrUrlOrFiles)
+        ? fileOrUrlOrFiles.filter(Boolean)
+        : (fileOrUrlOrFiles ? [fileOrUrlOrFiles] : []);
+
+      if (!files.length) {
+        preview.hidden = true;
+        preview.removeAttribute("src");
+        zone.classList.remove("has-preview");
+        if (kind === "announcement") clearAnnouncementThumbStrip();
+        if (hint) hint.textContent = "Drag & drop or click to upload";
+        return;
+      }
+
+      // Announcement supports multiple files — show a thumbnail strip.
+      if (kind === "announcement" && files.length > 1) {
+        const thumbs = $("flow-announcement-poster-thumbs");
+        preview.hidden = true;
+        preview.removeAttribute("src");
+        clearAnnouncementThumbStrip();
+        if (thumbs && typeof URL.createObjectURL === "function") {
+          const urls = [];
+          files.slice(0, 8).forEach((file) => {
+            if (!file || typeof file === "string") return;
+            const url = URL.createObjectURL(file);
+            urls.push(url);
+            const img = document.createElement("img");
+            img.className = "flow-poster-drop__thumb";
+            img.alt = "";
+            img.src = url;
+            thumbs.appendChild(img);
+          });
+          massPosterUploadState.announcementObjectUrls = urls;
+          thumbs.hidden = false;
+          zone.classList.add("has-preview");
+          zone.classList.add("has-thumbs");
+        }
+        if (hint) hint.textContent = "Add or replace images";
+        return;
+      }
+
+      clearAnnouncementThumbStrip();
+      const first = files[0];
+      let url = "";
+      if (typeof first === "string") {
+        url = first;
+      } else if (first && typeof URL.createObjectURL === "function") {
+        url = URL.createObjectURL(first);
+        if (kind === "announcement") massPosterUploadState.announcementObjectUrls = [url];
+        else massPosterUploadState.dividerObjectUrl = url;
+      }
+      if (!url) return;
+      preview.src = url;
+      preview.hidden = false;
+      zone.classList.add("has-preview");
+      if (hint) hint.textContent = kind === "announcement" ? "Add or replace images" : "Replace image";
+    }
+
+    function setMassPosterFieldState(kind, state, message) {
+      const host = document.querySelector('.flow-poster-file[data-poster-upload="' + kind + '"]');
+      const status = $(kind === "announcement" ? "flow-announcement-status" : "flow-divider-status");
+      const clearBtn = $(kind === "announcement" ? "flow-announcement-poster-clear" : "flow-divider-poster-clear");
+      if (host) {
+        host.classList.toggle("is-uploading", state === "uploading");
+        host.classList.toggle("is-ready", state === "ready");
+        host.classList.toggle("is-error", state === "error");
+      }
+      if (status && message != null) status.textContent = message;
+      if (clearBtn) clearBtn.hidden = !(state === "ready" || state === "error" || state === "local");
+    }
+
+    var pendingPosterClearKind = "";
+
+    function closeMassPosterClearModal() {
+      pendingPosterClearKind = "";
+      if (typeof setUiOverlayOpen === "function") setUiOverlayOpen($("mw-poster-clear-modal"), false);
+    }
+
+    function openMassPosterClearModal(kind) {
+      pendingPosterClearKind = kind === "announcement" ? "announcement" : "divider";
+      const title = $("mw-poster-clear-title");
+      const desc = $("mw-poster-clear-desc");
+      if (title) {
+        title.textContent = pendingPosterClearKind === "announcement"
+          ? "Remove announcement posters?"
+          : "Remove uploaded divider?";
+      }
+      if (desc) {
+        desc.textContent = pendingPosterClearKind === "announcement"
+          ? "This removes the announcement images from this Mass. You can upload others anytime."
+          : "This removes the custom divider image from this Mass. You can upload another anytime.";
+      }
+      if (typeof setUiOverlayOpen === "function") {
+        setUiOverlayOpen($("mw-poster-clear-modal"), true);
+        requestAnimationFrame(() => $("mw-poster-clear-cancel") && $("mw-poster-clear-cancel").focus());
+      }
+    }
+
+    function clearMassPosterUpload(kind) {
+      const input = $(kind === "announcement" ? "flow-announcement-posters" : "flow-divider-poster");
+      if (input) input.value = "";
+      if (kind === "announcement") massPosterUploadState.announcementBasenames = [];
+      else massPosterUploadState.dividerBasename = "";
+      setMassPosterDropPreview(kind, null);
+      setMassPosterProgress(kind, null);
+      setMassPosterFieldState(
+        kind,
+        "idle",
+        kind === "announcement"
+          ? "Optional announcement slides for this Mass."
+          : "Optional override for this Mass — not the style carousel above."
+      );
+      try { document.dispatchEvent(new CustomEvent("mw:aside-refresh")); } catch (_e) { /* ignore */ }
+      if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
+    }
+
+    function openMassUploadedPosterExpand(url, titleText) {
+      const src = String(url || "").trim();
+      if (!src) return;
+      const modal = $("mw-weekly-poster-expand-modal");
+      const img = $("mw-weekly-poster-expand-img");
+      const title = $("mw-weekly-poster-expand-title");
+      if (!modal || !img) return;
+      if (title) title.textContent = titleText || "Uploaded poster";
+      img.src = src;
+      img.alt = titleText || "Uploaded poster preview";
+      if (typeof setUiOverlayOpen === "function") setUiOverlayOpen(modal, true);
+    }
+    window.openMassUploadedPosterExpand = openMassUploadedPosterExpand;
+
+    function formatPosterUploadLabel(file) {
+      if (!file) return "image";
+      const name = String(file.name || "image").trim() || "image";
+      const short = name.length > 42 ? (name.slice(0, 39) + "…") : name;
+      const kb = Math.max(1, Math.round((Number(file.size) || 0) / 1024));
+      return short + " · " + kb + " KB";
+    }
+
+    async function handleMassPosterFileChange(kind, input) {
+      const files = input && input.files ? Array.prototype.slice.call(input.files) : [];
+      if (!files.length) {
+        clearMassPosterUpload(kind);
+        return;
+      }
+      const first = files[0];
+      setMassPosterDropPreview(kind, kind === "announcement" ? files : first);
+      setMassPosterProgress(kind, 0);
+      setMassPosterFieldState(
+        kind,
+        "uploading",
+        kind === "announcement" && files.length > 1
+          ? ("Uploading 1 of " + files.length + " · " + formatPosterUploadLabel(first) + "…")
+          : ("Uploading " + formatPosterUploadLabel(first) + "…")
+      );
+      try {
+        if (kind === "divider") {
+          const basename = await uploadMassImage(first, "/api/upload/mass-divider", {
+            onProgress: (p) => setMassPosterProgress("divider", p.percent == null ? 15 : p.percent),
+          });
+          massPosterUploadState.dividerBasename = String(basename || "");
+          setMassPosterProgress("divider", 100);
+          setMassPosterFieldState("divider", "ready", "Uploaded · " + formatPosterUploadLabel(first));
+          setTimeout(() => setMassPosterProgress("divider", null), 700);
+        } else {
+          const basenames = [];
+          for (let i = 0; i < files.length; i += 1) {
+            const file = files[i];
+            const basePct = Math.round((i / files.length) * 100);
+            setMassPosterFieldState(
+              "announcement",
+              "uploading",
+              "Uploading " + (i + 1) + " of " + files.length + " · " + formatPosterUploadLabel(file) + "…"
+            );
+            const basename = await uploadMassImage(file, "/api/upload/announcement-slide", {
+              onProgress: (p) => {
+                const local = p.percent == null ? 20 : p.percent;
+                const overall = Math.round(basePct + (local / files.length));
+                setMassPosterProgress("announcement", overall);
+              },
+            });
+            if (basename) basenames.push(String(basename));
+          }
+          massPosterUploadState.announcementBasenames = basenames;
+          setMassPosterProgress("announcement", 100);
+          setMassPosterFieldState(
+            "announcement",
+            "ready",
+            basenames.length === 1
+              ? ("Uploaded · " + formatPosterUploadLabel(first))
+              : ("Uploaded · " + basenames.length + " posters")
+          );
+          setTimeout(() => setMassPosterProgress("announcement", null), 700);
+        }
+        try { document.dispatchEvent(new CustomEvent("mw:aside-refresh")); } catch (_e) { /* ignore */ }
+        if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
+      } catch (err) {
+        setMassPosterProgress(kind, null);
+        setMassPosterFieldState(
+          kind,
+          "error",
+          (err && err.message) ? String(err.message) : "Upload failed. Try again."
+        );
+        if (kind === "divider") massPosterUploadState.dividerBasename = "";
+        else massPosterUploadState.announcementBasenames = [];
+      }
+    }
+
+    function initMassPosterUploads() {
+      if (window.__massPosterUploadsBound) return;
+      window.__massPosterUploadsBound = true;
+      const dividerInput = $("flow-divider-poster");
+      const annInput = $("flow-announcement-posters");
+      const dividerClear = $("flow-divider-poster-clear");
+      const annClear = $("flow-announcement-poster-clear");
+      if (dividerInput) {
+        dividerInput.addEventListener("change", () => {
+          void handleMassPosterFileChange("divider", dividerInput);
+        });
+      }
+      if (annInput) {
+        annInput.addEventListener("change", () => {
+          void handleMassPosterFileChange("announcement", annInput);
+        });
+      }
+      if (dividerClear) {
+        dividerClear.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openMassPosterClearModal("divider");
+        });
+      }
+      if (annClear) {
+        annClear.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openMassPosterClearModal("announcement");
+        });
+      }
+      const clearConfirm = $("mw-poster-clear-confirm");
+      if (clearConfirm && clearConfirm.dataset.bound !== "1") {
+        clearConfirm.dataset.bound = "1";
+        clearConfirm.addEventListener("click", () => {
+          const kind = pendingPosterClearKind;
+          closeMassPosterClearModal();
+          if (kind) clearMassPosterUpload(kind);
+        });
+      }
+      [
+        ["mw-poster-clear-backdrop", closeMassPosterClearModal],
+        ["mw-poster-clear-close", closeMassPosterClearModal],
+        ["mw-poster-clear-cancel", closeMassPosterClearModal],
+      ].forEach(([id, fn]) => {
+        const el = $(id);
+        if (!el || el.dataset.bound === "1") return;
+        el.dataset.bound = "1";
+        el.addEventListener("click", fn);
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        const modal = $("mw-poster-clear-modal");
+        if (modal && modal.classList.contains("is-open")) closeMassPosterClearModal();
+      });
+      // Drag highlight on drop zones.
+      document.querySelectorAll(".flow-poster-file[data-poster-upload]").forEach((host) => {
+        const zone = host.querySelector(".flow-poster-drop__zone");
+        if (!zone || zone.dataset.dragBound === "1") return;
+        zone.dataset.dragBound = "1";
+        ["dragenter", "dragover"].forEach((evt) => {
+          zone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            host.classList.add("is-dragover");
+          });
+        });
+        ["dragleave", "drop"].forEach((evt) => {
+          zone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            host.classList.remove("is-dragover");
+          });
+        });
+      });
+    }
+    window.initMassPosterUploads = initMassPosterUploads;
+    window.getMassPosterUploadState = function () {
+      return {
+        dividerBasename: massPosterUploadState.dividerBasename || "",
+        announcementBasenames: (massPosterUploadState.announcementBasenames || []).slice(),
+        dividerPreviewUrl: massPosterUploadState.dividerObjectUrl || "",
+        announcementPreviewUrls: (massPosterUploadState.announcementObjectUrls || []).slice(),
+      };
+    };
 
     var massGenProgressState = {
       steps: [],
@@ -3760,6 +4335,7 @@
         });
       });
       initWeeklyStylePosters();
+      if (typeof initMassPosterUploads === "function") initMassPosterUploads();
     }
 
     var weeklyPosterAutoTimer = 0;

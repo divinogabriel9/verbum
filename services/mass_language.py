@@ -75,6 +75,17 @@ GOSPEL_ACCLAMATION_REFRAIN: Final[dict[str, str]] = {
     "chinese": "阿肋路亚！阿肋路亚！",
 }
 
+# Lent replaces Alleluia with a Gospel acclamation (one common option per language).
+GOSPEL_ACCLAMATION_REFRAIN_LENTEN: Final[dict[str, str]] = {
+    "english": "Praise to you, Lord Jesus Christ,\nKing of endless glory!",
+    "tagalog": "Pinupuri ka namin,\nPanginoong Hesukristo!",
+    "visaya": "Daygon ka, Ginoong Hesukristo,\nHari sa himaya nga walay katapusan!",
+    "cebuano": "Daygon ka, Ginoong Hesukristo,\nHari sa himaya nga walay katapusan!",
+    "malay": "Terpujilah Engkau, Tuhan Yesus Kristus,\nRaja kemuliaan yang kekal!",
+    "korean": "찬미받으소서, 주 예수 그리스도님,\n영원한 영광의 왕이시여!",
+    "chinese": "基督，我们赞美你，\n永存荣耀的君王！",
+}
+
 _LANGUAGE_ALIASES: Final[dict[str, str]] = {
     "filipino": "tagalog",
     "fil": "tagalog",
@@ -119,8 +130,22 @@ def reading_section_label(which: str, language: str | None) -> str:
     return labels.get(key) or READING_SECTION_LABELS["english"][key]
 
 
-def gospel_acclamation_refrain(language: str | None) -> str:
-    """Localized ``Alleluia! Alleluia!`` line for the acclamation plate."""
+def gospel_acclamation_refrain(
+    language: str | None,
+    *,
+    season: str | None = None,
+    style: str | None = None,
+) -> str:
+    """Localized Gospel acclamation plate refrain (Alleluia or Lenten)."""
     lang = (language or "english").strip().lower().replace("-", "_").replace(" ", "_")
     lang = _LANGUAGE_ALIASES.get(lang, lang)
+    style_key = (style or "").strip().lower()
+    if not style_key:
+        from services.mass_season_defaults import normalize_season_key
+
+        style_key = "lenten" if normalize_season_key(season) == "lent" else "alleluia"
+    if style_key == "lenten":
+        return GOSPEL_ACCLAMATION_REFRAIN_LENTEN.get(
+            lang, GOSPEL_ACCLAMATION_REFRAIN_LENTEN["english"]
+        )
     return GOSPEL_ACCLAMATION_REFRAIN.get(lang, GOSPEL_ACCLAMATION_REFRAIN["english"])

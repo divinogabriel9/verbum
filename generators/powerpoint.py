@@ -397,12 +397,17 @@ class DeckBrandingOptions:
 
 _deck_branding = DeckBrandingOptions()
 _ACTIVE_MASS_LANG = "english"
+_ACTIVE_SEASON = "ordinary_time"
 _ACTIVE_KYRIE_CHOICE = "english"
 _ACTIVE_KYRIE_TAGALOG_SLIDE = 1
 
 
 def _mass_lang() -> str:
     return _ACTIVE_MASS_LANG or "english"
+
+
+def _mass_season() -> str:
+    return _ACTIVE_SEASON or "ordinary_time"
 
 
 @contextmanager
@@ -3089,16 +3094,23 @@ def _add_gospel_acclamation_verse_slide(
     """Gold refrain / white verse / gold refrain — language-aware sandwich."""
     slide = prs.slides.add_slide(_layout_blank(prs))
     _set_slide_bg(slide, theme.bg)
-    refrain = gospel_acclamation_refrain(_mass_lang())
+    refrain = gospel_acclamation_refrain(_mass_lang(), season=_mass_season())
+    refrain_lines = [ln.strip() for ln in str(refrain).splitlines() if ln.strip()] or [refrain]
+    # Two-line Lenten refrains need a slightly smaller plate size to fit.
+    refrain_pt = (
+        64.0
+        if len(refrain_lines) > 1 and _GOSPEL_ACCLAMATION_PLATE_PT > 64
+        else _GOSPEL_ACCLAMATION_PLATE_PT
+    )
     lines = wrap_gospel_acclamation_verse(extract_gospel_acclamation_verse(verse))
     verse_pt = _gospel_acclamation_verse_pt(lines)
     _add_gospel_acclamation_plate_box(
         slide,
         top_in=_GOSPEL_ACCLAMATION_REFRAIN_T,
         height_in=_GOSPEL_ACCLAMATION_REFRAIN_H,
-        lines=[refrain],
+        lines=refrain_lines,
         color=theme.emphasis,
-        size_pt=_GOSPEL_ACCLAMATION_PLATE_PT,
+        size_pt=refrain_pt,
     )
     _add_gospel_acclamation_plate_box(
         slide,
@@ -3112,9 +3124,9 @@ def _add_gospel_acclamation_verse_slide(
         slide,
         top_in=_GOSPEL_ACCLAMATION_REFRAIN2_T,
         height_in=_GOSPEL_ACCLAMATION_REFRAIN_H,
-        lines=[refrain],
+        lines=refrain_lines,
         color=theme.emphasis,
-        size_pt=_GOSPEL_ACCLAMATION_PLATE_PT,
+        size_pt=refrain_pt,
     )
     if footer_section:
         _add_community_footer(slide, footer_section, theme)
@@ -7448,9 +7460,12 @@ def generate_mass_ppt(
     slide_kinds: Optional[list[str]] = None,
     parish_deck_dna: Optional[Mapping[str, Any]] = None,
 ) -> tuple[int, Path, list[dict[str, Any]]]:
-    global _ACTIVE_FONT, _ACTIVE_THEME, _deck_branding, _ACTIVE_MASS_LANG, _SHOW_HYMN_SECTION_LABELS
-    global _ACTIVE_KYRIE_CHOICE, _ACTIVE_KYRIE_TAGALOG_SLIDE
+    global _ACTIVE_FONT, _ACTIVE_THEME, _deck_branding, _ACTIVE_MASS_LANG, _ACTIVE_SEASON
+    global _SHOW_HYMN_SECTION_LABELS, _ACTIVE_KYRIE_CHOICE, _ACTIVE_KYRIE_TAGALOG_SLIDE
+    from services.mass_season_defaults import normalize_season_key
+
     _ACTIVE_MASS_LANG = normalize_mass_language(mass_language)
+    _ACTIVE_SEASON = normalize_season_key(season)
     _ACTIVE_KYRIE_CHOICE = _normalize_kyrie_choice(kyrie_choice)
     _ACTIVE_KYRIE_TAGALOG_SLIDE = _normalize_kyrie_tagalog_slide(kyrie_tagalog_slide)
     _SHOW_HYMN_SECTION_LABELS = bool(show_hymn_section_labels)

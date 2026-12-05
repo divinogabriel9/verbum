@@ -45,10 +45,11 @@
 
   var GOSPEL_MOOD_RELATED = {
     triumphant: ["reverent"],
-    solemn: ["reverent", "mercy"],
+    solemn: ["reverent", "mercy", "waiting"],
+    waiting: ["solemn", "journey", "reverent"],
     mercy: ["solemn", "reverent"],
-    journey: ["reverent", "mercy"],
-    reverent: ["solemn", "journey"],
+    journey: ["reverent", "mercy", "waiting"],
+    reverent: ["solemn", "journey", "waiting"],
   };
 
   var state = {
@@ -193,8 +194,14 @@
       return "triumphant";
     }
     if (
-      ["lent", "advent"].indexOf(seasonKey) >= 0 ||
-      /\b(repent|fast|desert|temptation|passion|cross|suffer)\b/.test(blob)
+      seasonKey === "advent" ||
+      /\b(emmanuel|prepare the way|stay awake|keep watch|coming of the son|maranatha|wait for the lord)\b/.test(blob)
+    ) {
+      return "waiting";
+    }
+    if (
+      seasonKey === "lent" ||
+      /\b(repent|fast|desert|temptation|passion|cross|suffer|ashes)\b/.test(blob)
     ) {
       return "solemn";
     }
@@ -219,6 +226,16 @@
     if (f === "tagalog") {
       return lang === "tagalog" || lang.indexOf("tagalog") >= 0 || lang === "filipino";
     }
+    if (f === "cebuano" || f === "visaya" || f === "bisaya") {
+      return (
+        lang === "cebuano" ||
+        lang === "visaya" ||
+        lang === "bisaya" ||
+        lang.indexOf("cebuano") >= 0 ||
+        lang.indexOf("visaya") >= 0 ||
+        lang.indexOf("bisaya") >= 0
+      );
+    }
     return lang === "english" || lang.indexOf("english") >= 0 || !lang;
   }
 
@@ -229,12 +246,29 @@
 
   function moodMatchScore(moods, moodKey) {
     if (!moods || !moods.length) return 1;
+    if (moodKey === "waiting") {
+      if (moods.indexOf("solemn") >= 0 || moods.indexOf("journey") >= 0 || moods.indexOf("waiting") >= 0) return 3;
+      if (moods.indexOf("reverent") >= 0 || moods.indexOf("mercy") >= 0) return 2;
+      return 1;
+    }
     if (moods.indexOf(moodKey) >= 0) return 3;
     var related = GOSPEL_MOOD_RELATED[moodKey] || [];
     for (var i = 0; i < related.length; i++) {
       if (moods.indexOf(related[i]) >= 0) return 2;
     }
     return 1;
+  }
+
+  function seasonTagBoost(row, seasonKey) {
+    var tags = Array.isArray(row && row.seasons) ? row.seasons : ["all"];
+    var sk = String(seasonKey || "").toLowerCase().replace(/\s+/g, "_");
+    for (var i = 0; i < tags.length; i++) {
+      if (String(tags[i] || "").toLowerCase().replace(/\s+/g, "_") === sk) return 40;
+    }
+    for (var j = 0; j < tags.length; j++) {
+      if (String(tags[j] || "").toLowerCase() === "all") return 12;
+    }
+    return 0;
   }
 
   function shuffleArray(arr) {
@@ -290,7 +324,7 @@
     return out;
   }
 
-  function pickMoodSongsForSection(catalog, section, moodKey, count, excludeIds, langFilter) {
+  function pickMoodSongsForSection(catalog, section, moodKey, count, excludeIds, langFilter, seasonKey) {
     var sec = String(section || "").trim().toLowerCase();
     if (sec === "meditation") return [];
     var exclude = excludeIds || new Set();
@@ -301,6 +335,7 @@
     });
     var rows = primary.concat(extra);
     if (!rows.length) return [];
+    var sk = String(seasonKey || "").toLowerCase().replace(/\s+/g, "_") || "ordinary_time";
 
     var scored = rows
       .map(function (row) {
@@ -309,15 +344,22 @@
         var lyrics = row.has_lyrics ? 1 : 0;
         var lang = songMatchesLangFilter(row, langFilter) ? 1 : 0;
         var sameSection = primary.indexOf(row) >= 0 ? 1 : 0;
+        var season = seasonTagBoost(row, sk);
+        var titleBlob = String((row && row.title) || "").toLowerCase();
+        var adventBoost = 0;
+        if (sk === "advent") {
+          if (/emmanuel|halina|balang araw|o come o come|maranatha|prepare/.test(titleBlob)) adventBoost = 24;
+          if (/risen|easter|silent night|ashes|born today/.test(titleBlob)) adventBoost -= 40;
+        }
         var jitter = Math.random() * 0.5;
         return {
           row: row,
           match: match,
-          score: sameSection * 40 + match * 100 + lyrics * 10 + lang * 5 + jitter,
+          score: sameSection * 40 + season * 3 + adventBoost + match * 100 + lyrics * 10 + lang * 5 + jitter,
         };
       })
       .filter(function (item) {
-        return item.row && !songIsUsed(exclude, item.row);
+        return item.row && !songIsUsed(exclude, item.row) && item.score > -30;
       });
     if (!scored.length) return [];
     scored.sort(function (a, b) { return b.score - a.score; });
@@ -349,6 +391,7 @@
     var catalog = previewCatalog(preview);
     var cfg = landingAutoConfig(language);
     var moodKey = inferGospelMoodKey(preview);
+    var seasonKey = String((preview && preview.season) || "").toLowerCase().replace(/\s+/g, "_") || "ordinary_time";
     var exclude = new Set();
     var selections = [];
 
@@ -359,7 +402,8 @@
         moodKey,
         sec.count || 1,
         exclude,
-        cfg.songLanguageFilter
+        cfg.songLanguageFilter,
+        seasonKey
       );
       if (sec.slotKeys) {
         songs.forEach(function (row, i) {
@@ -684,7 +728,8 @@
 
   async function onLanguageChange(lang) {
     var next = String(lang || "").toLowerCase();
-    if (next !== "english" && next !== "tagalog") return;
+    if (next === "visaya" || next === "bisaya") next = "cebuano";
+    if (next !== "english" && next !== "tagalog" && next !== "cebuano") return;
     state.language = next;
     syncFormFromState();
     if (state.step >= 4) {

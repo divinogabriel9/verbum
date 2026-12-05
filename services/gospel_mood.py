@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-GOSPEL_MOOD_KEYS = ("triumphant", "solemn", "mercy", "journey", "reverent")
+GOSPEL_MOOD_KEYS = ("triumphant", "solemn", "mercy", "journey", "reverent", "waiting")
 
 GOSPEL_MOOD_LABELS = {
     "triumphant": "Triumphant",
@@ -12,6 +12,7 @@ GOSPEL_MOOD_LABELS = {
     "mercy": "Mercy",
     "journey": "Journey",
     "reverent": "Reverent",
+    "waiting": "Waiting",
 }
 
 _MOOD_KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -39,17 +40,31 @@ _MOOD_KEYWORDS: dict[str, tuple[str, ...]] = {
         "cross",
         "forty days",
         "lent",
-        "advent",
-        "emmanuel",
-        "prepare the way",
         "remember me",
         "save your people",
-        "wait for the lord",
         "my song is love unknown",
         "ashes",
         "crucify",
         "suffer",
         "lament",
+    ),
+    "waiting": (
+        "advent",
+        "emmanuel",
+        "immanuel",
+        "prepare the way",
+        "wait for the lord",
+        "maranatha",
+        "halina",
+        "balang araw",
+        "come lord",
+        "stay awake",
+        "keep watch",
+        "long expected",
+        "o come o come",
+        "people look east",
+        "watchman",
+        "promised one",
     ),
     "mercy": (
         "mercy",
@@ -186,8 +201,22 @@ def infer_gospel_mood_key_from_preview(preview: dict[str, Any]) -> str:
         )
     ) or season_key in ("easter", "pentecost"):
         return "triumphant"
-    if season_key in ("lent", "advent") or any(
-        k in blob for k in ("repent", "fast", "desert", "temptation", "passion", "cross", "suffer")
+    # Advent is waiting / watchfulness — not the same penitential solemnity as Lent.
+    if season_key == "advent" or any(
+        k in blob
+        for k in (
+            "emmanuel",
+            "prepare the way",
+            "stay awake",
+            "keep watch",
+            "coming of the son",
+            "maranatha",
+            "wait for the lord",
+        )
+    ):
+        return "waiting"
+    if season_key == "lent" or any(
+        k in blob for k in ("repent", "fast", "desert", "temptation", "passion", "cross", "suffer", "ashes")
     ):
         return "solemn"
     if any(

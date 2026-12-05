@@ -1119,7 +1119,9 @@
         return;
       }
       setComposerNewSongError("");
-      openExternalGoogleSearch(buildSongMoodGoogleQuery(title, lang));
+      const lyricsEl = $("composer-new-song-lyrics");
+      const lyricsSample = lyricsEl ? String(lyricsEl.value || "") : "";
+      openExternalGoogleSearch(buildSongMoodGoogleQuery(title, lang, lyricsSample));
     }
 
     function composerNewSongSearchHasNoMatches(query) {
@@ -2725,15 +2727,48 @@
       document.body.removeChild(a);
     }
 
-    function buildSongMoodGoogleQuery(title, language) {
+    function buildSongMoodGoogleQuery(title, language, lyricsSample) {
       const titleForSearch = songTitleWithLanguageForSearch(title, language);
-      return "what is the mood of this song " + titleForSearch + " ?";
+      const lang = String(language || "").trim().toLowerCase();
+      const sample = String(lyricsSample || "")
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((ln) => ln.trim())
+        .filter((ln) => ln && !/^\[/.test(ln) && !/^(verse|chorus|refrain|koro|bridge)\b/i.test(ln))
+        .slice(0, 2)
+        .join(" / ")
+        .slice(0, 160);
+      const options =
+        "Waiting (Advent longing/watchfulness), Solemn (Lent/Passion/penance), " +
+        "Triumphant (Easter/victory/praise), Mercy (healing/comfort/forgiveness), " +
+        "Journey (mission/discipleship), or Reverent (worship/adoration)";
+      let q;
+      if (lang.indexOf("tagalog") >= 0 || lang.indexOf("filipino") >= 0) {
+        q =
+          'Catholic Mass hymn / awit pang-Simbahan "' +
+          titleForSearch +
+          '" — anong liturgical Gospel mood ang pinaka-angkop: ' +
+          options +
+          "? Pumili ng isang primary mood lang.";
+      } else {
+        q =
+          'Catholic Mass hymn "' +
+          titleForSearch +
+          '" — which liturgical Gospel mood fits best: ' +
+          options +
+          "? Pick one primary mood only.";
+      }
+      if (sample) {
+        q += ' Lyrics sample: "' + sample + '"';
+      }
+      return q;
     }
 
     function openSongMoodGoogleSearch() {
       const metaOpen = $("song-metadata-modal") && $("song-metadata-modal").classList.contains("is-open");
       let title = "";
       let lang = "";
+      let lyricsSample = "";
       if (metaOpen) {
         title = normalizeSongTitleInput($("song-metadata-edit-title"));
         lang = ($("song-metadata-edit-language") && $("song-metadata-edit-language").value) || "";
@@ -2747,7 +2782,16 @@
         else setLyricsStatus("Select a language before searching mood.", "error");
         return;
       }
-      const query = buildSongMoodGoogleQuery(title, lang);
+      try {
+        if (typeof serializedLyrics === "function" && typeof lyricBlocks !== "undefined" && lyricBlocks && lyricBlocks.length) {
+          lyricsSample = serializedLyrics();
+        } else if ($("lyrics-input")) {
+          lyricsSample = $("lyrics-input").value || "";
+        }
+      } catch (_e) {
+        lyricsSample = "";
+      }
+      const query = buildSongMoodGoogleQuery(title, lang, lyricsSample);
       openExternalGoogleSearch(query);
     }
 
@@ -3866,6 +3910,7 @@
           language: String(row.language || "").trim(),
           has_lyrics: !!row.has_lyrics,
           gospel_moods: Array.isArray(row.gospel_moods) ? row.gospel_moods : [],
+          seasons: Array.isArray(row.seasons) ? row.seasons : [],
           audio_media: row.audio_media && typeof row.audio_media === "object" ? row.audio_media : null,
           video_media: row.video_media && typeof row.video_media === "object" ? row.video_media : null,
           audio_preview: row.audio_preview && typeof row.audio_preview === "object" ? row.audio_preview : null,
