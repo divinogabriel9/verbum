@@ -300,17 +300,128 @@ def _to_para_html(text: str, *, as_all: bool = False, bare: bool = False) -> str
         return ""
     if as_all and len(chunks) == 1 and chunks[0][0] == "plain":
         return _chunk_to_html("all", chunks[0][1], bare=bare)
-    sep = "<br/>" if bare else "<br/><br/>"
-    return sep.join(_chunk_to_html(role, body, bare=bare) for role, body in chunks)
+    # Single break keeps † P- / All- dialogue paired; section gaps handle separation.
+    return "<br/>".join(_chunk_to_html(role, body, bare=bare) for role, body in chunks)
+
+
+def _continuous_prayer_html(text: str, *, prose: bool = False) -> str:
+    """
+    Leaflet-only: merge slide-split <<A>>/<<H>> chunks into one continuous prayer.
+
+    PPT sources keep separate markers for slides; the leaflet should read as one prayer.
+    ``prose=True`` collapses line breaks to spaces (Confiteor / Creed).
+    """
+    chunks = _parse_role_chunks(text)
+    if not chunks:
+        return ""
+
+    parts: list[str] = []
+    assembly: list[str] = []
+
+    def flush_assembly() -> None:
+        nonlocal assembly
+        if not assembly:
+            return
+        if prose:
+            body = _WS.sub(" ", " ".join(assembly).replace("\n", " ")).strip()
+        else:
+            body = _BLANK_LINES.sub("\n", "\n".join(assembly)).strip()
+        assembly = []
+        if not body:
+            return
+        body_html = _esc(body).replace("\n", "<br/>")
+        parts.append(f'<font name="{_ACTIVE_BOLD}"><b>All- {body_html}</b></font>')
+
+    for role, body in chunks:
+        if role == "priest":
+            flush_assembly()
+            parts.append(_chunk_to_html("priest", body))
+        else:
+            # all / plain — treat as one continuous assembly prayer
+            bit = (body or "").strip()
+            if bit:
+                assembly.append(bit)
+    flush_assembly()
+    return "<br/>".join(parts)
+
+
+def _html_with_bold_quote(plain: str, quote: str) -> str:
+    """Escape reading text; bold the gospel quote span when it appears in the reading."""
+    t = plain or ""
+    q = _clean_space(quote)
+    if not t:
+        return ""
+    if not q or len(q.split()) < 3:
+        return _esc(t).replace("\n", "<br/>")
+    rx = re.compile(r"\s+".join(re.escape(w) for w in q.split()), re.IGNORECASE)
+    m = rx.search(t)
+    if not m:
+        return _esc(t).replace("\n", "<br/>")
+    a, b = m.span()
+    return (
+        _esc(t[:a]).replace("\n", "<br/>")
+        + f'<font name="{_ACTIVE_BOLD}"><b>'
+        + _esc(t[a:b]).replace("\n", "<br/>")
+        + "</b></font>"
+        + _esc(t[b:]).replace("\n", "<br/>")
+    )
+
+
+def _leaflet_sentence_case(text: str) -> str:
+    """Turn ALL-CAPS slide lines into normal sentence case (leaflet only)."""
+    s = (text or "").strip()
+    if not s:
+        return s
+    letters = [c for c in s if c.isalpha()]
+    if letters and all(c.isupper() for c in letters):
+        lower = s.lower()
+        return lower[:1].upper() + lower[1:]
+    return s
+
+
+def _acclamation_sandwich_refrain(language: str, season: str) -> str:
+    """Single Alleluia (or Lenten) plate for top/bottom of the leaflet sandwich."""
+    from services.mass_language import gospel_acclamation_refrain
+    from services.mass_season_defaults import normalize_season_key
+
+    raw = (gospel_acclamation_refrain(language, season=season) or "").strip()
+    if not raw:
+        return "Alleluia"
+    if normalize_season_key(season) == "lent":
+        return raw.split("\n")[0].strip() or raw
+    # "Alleluia! Alleluia!" → "Alleluia"
+    return raw.split("!")[0].strip() or "Alleluia"
+
+
+def _gospel_acclamation_html(
+    text: str,
+    *,
+    language: str = "english",
+    season: str = "",
+) -> str:
+    """Leaflet: Alleluia / highlighted verse / Alleluia."""
+    from services.gospel_acclamation import extract_gospel_acclamation_verse
+
+    verse = extract_gospel_acclamation_verse(text) or _clean_space(text)
+    refrain = _acclamation_sandwich_refrain(language, season)
+    refrain_html = _esc(refrain)
+    if not verse:
+        return refrain_html
+    verse_html = (
+        f'<font name="{_ACTIVE_BOLD}"><b>'
+        + _esc(verse).replace("\n", "<br/>")
+        + "</b></font>"
+    )
+    return f"{refrain_html}<br/>{verse_html}<br/>{refrain_html}"
 
 
 def _kyrie_html(text: str) -> str:
-    """Kyrie: no All: labels, no blank paragraph gaps."""
+    """Kyrie: no All: labels, no blank paragraph gaps; normal (not ALL CAPS) case."""
     chunks = _parse_role_chunks(text)
     lines: list[str] = []
     for _role, body in chunks:
         for line in _BLANK_LINES.sub("\n", body).split("\n"):
-            s = line.strip()
+            s = _leaflet_sentence_case(line)
             if s:
                 lines.append(_esc(s))
     return "<br/>".join(lines)
@@ -428,7 +539,8 @@ def _styles(
             fontSize=sz(14.3),
             leading=sz(17.0),
             textColor=_INK,
-            spaceAfter=sz(3.8),
+            spaceBefore=sz(8.0),
+            spaceAfter=sz(5.0),
             alignment=TA_JUSTIFY,
         ),
         "h": ParagraphStyle(
@@ -437,8 +549,8 @@ def _styles(
             fontSize=sz(11.6),
             leading=sz(14.0),
             textColor=_INK,
-            spaceBefore=sz(3.8),
-            spaceAfter=sz(2.0),
+            spaceBefore=sz(4.0),
+            spaceAfter=sz(3.0),
             alignment=TA_JUSTIFY,
         ),
         "song_h": ParagraphStyle(
@@ -447,8 +559,8 @@ def _styles(
             fontSize=sz(11.6),
             leading=sz(14.0),
             textColor=_SONG_RED if use_red_songs else _INK,
-            spaceBefore=sz(3.8),
-            spaceAfter=sz(2.0),
+            spaceBefore=sz(4.0),
+            spaceAfter=sz(3.0),
             alignment=TA_JUSTIFY,
         ),
         "body": ParagraphStyle(
@@ -457,7 +569,7 @@ def _styles(
             fontSize=sz(11.0),
             leading=sz(13.6),
             textColor=_INK,
-            spaceAfter=sz(2.2),
+            spaceAfter=sz(2.5),
             alignment=TA_JUSTIFY,
         ),
         "lyric": ParagraphStyle(
@@ -466,7 +578,7 @@ def _styles(
             fontSize=sz(10.6),
             leading=sz(13.2),
             textColor=_INK,
-            spaceAfter=sz(2.0),
+            spaceAfter=sz(2.5),
             leftIndent=0,
             alignment=TA_JUSTIFY,
         ),
@@ -476,7 +588,7 @@ def _styles(
             fontSize=sz(9.0),
             leading=sz(11.2),
             textColor=_MUTED,
-            spaceAfter=sz(1.6),
+            spaceAfter=sz(2.0),
             alignment=TA_JUSTIFY,
         ),
         "response": ParagraphStyle(
@@ -548,6 +660,15 @@ def _add(story: list[Any], item: Any) -> None:
         story.append(item)
 
 
+_SECTION_GAP = 11.0  # clear air between liturgical sections
+
+
+def _section_break(story: list[Any], gap: float = _SECTION_GAP) -> None:
+    """Insert breathing room before the next section heading."""
+    if gap > 0:
+        story.append(Spacer(1, gap))
+
+
 def _heading(story: list[Any], styles: dict[str, ParagraphStyle], text: str) -> None:
     _add(story, _P(_esc(text), styles["h"]))
 
@@ -561,13 +682,19 @@ def _block(
     lyric: bool = False,
     as_all: bool = False,
     kyrie: bool = False,
+    continuous: bool = False,
+    prose: bool = False,
+    gap: float = _SECTION_GAP,
 ) -> None:
     if kyrie:
         html = _kyrie_html(body)
+    elif continuous:
+        html = _continuous_prayer_html(body, prose=prose)
     else:
         html = _to_para_html(body, as_all=as_all)
     if not html and not heading:
         return
+    _section_break(story, gap)
     if heading:
         _heading(story, styles, heading)
     if html:
@@ -623,6 +750,20 @@ def _prayer_bundle(
         our_father = (getattr(flow, "OUR_FATHER_KO_1", "") or "") + "\n" + (
             getattr(flow, "OUR_FATHER_KO_2", "") or ""
         )
+    elif lang == "english":
+        # Leaflet uses the ICEL Missal “your” form; PPT decks keep their own text.
+        our_father = (
+            "<<H>>Our Father, who art in heaven,\n"
+            "hallowed be your name;\n"
+            "your kingdom come,\n"
+            "your will be done\n"
+            "on earth as it is in heaven.\n"
+            "Give us this day our daily bread,\n"
+            "and forgive us our trespasses,\n"
+            "as we forgive those who trespass against us;\n"
+            "and lead us not into temptation,\n"
+            "but deliver us from evil."
+        )
     else:
         our_father = getattr(flow, "OUR_FATHER_ENGLISH", "") or ""
 
@@ -674,6 +815,7 @@ def _add_song(
     *,
     lyric_chars: int = 0,
     titles_only: bool = False,
+    gap: float = _SECTION_GAP,
 ) -> None:
     if not song:
         return
@@ -681,6 +823,7 @@ def _add_song(
     lyrics = str(song.get("lyrics") or "").strip()
     label = _clean_space(str(song.get("label") or fallback_label))
     head = f"{label} — {title}" if title else label
+    _section_break(story, gap)
     _add(story, _P(_esc(head), styles.get("song_h", styles["h"])))
     if titles_only:
         return
@@ -780,6 +923,7 @@ def _build_mass_flow(
     prayers: Mapping[str, str],
     songs: Sequence[Mapping[str, str]],
     announcements: Sequence[str],
+    mass_language: str = "english",
     compact: Optional[Mapping[str, Any]] = None,
 ) -> list[Any]:
     """Same order as the Mass PowerPoint deck."""
@@ -825,7 +969,10 @@ def _build_mass_flow(
     if quote and not cfg.get("drop_quote"):
         _add(
             cover,
-            _P(f"<i>“{_esc(_clip(quote, 220))}”</i>", styles["quote"]),
+            _P(
+                f'<font name="{_ACTIVE_BOLD}"><b>“{_esc(_clip(quote, 220))}”</b></font>',
+                styles["quote"],
+            ),
         )
         if gospel_reference:
             _add(cover, _P(_esc(gospel_reference), styles["center_body"]))
@@ -856,11 +1003,11 @@ def _build_mass_flow(
 
     # --- Greeting / Penitential / Gloria ---
     _block(story, styles, "Sign of the Cross & Greeting", prayer("sign_cross"))
-    _block(story, styles, "Confiteor", prayer("confiteor"))
+    _block(story, styles, "Confiteor", prayer("confiteor"), continuous=True, prose=True)
     # Kyrie: no All: labels, no blank-line paragraphs
     _block(story, styles, "Kyrie", prayers.get("kyrie", ""), kyrie=True)
     if prayers.get("gloria"):
-        _block(story, styles, "Gloria", prayer("gloria"))
+        _block(story, styles, "Gloria", prayer("gloria"), continuous=True)
 
     # --- Liturgy of the Word ---
     _add(story, _P("<u>Liturgy of the Word</u>", styles["title"]))
@@ -893,31 +1040,37 @@ def _build_mass_flow(
                 _P(_dialogue_line("The Word of the Lord.", "Thanks be to God."), styles["response"]),
             )
     if gospel_acclamation:
-        _block(story, styles, "Gospel Acclamation", _maybe_clip(gospel_acclamation, 280))
+        _section_break(story)
+        _heading(story, styles, "Gospel Acclamation")
+        acc_html = _gospel_acclamation_html(
+            _maybe_clip(gospel_acclamation, 280),
+            language=mass_language,
+            season=season,
+        )
+        if acc_html:
+            _add(story, _P(acc_html, styles["body"]))
     gt = _maybe_clip(gospel_text, int(cfg.get("gospel") or 0))
     if gospel_reference or gt:
         head = "Gospel"
         if gospel_reference:
             head = f"Gospel — {_clean_space(gospel_reference)}"
+        _section_break(story)
         if not cfg.get("drop_dialogues"):
             _add(
                 story,
                 _P(
-                    _dialogue_line("The Lord be with you.", "And with your spirit."),
-                    styles["response"],
-                ),
-            )
-            _add(
-                story,
-                _P(
-                    _dialogue_line(
+                    _dialogue_line("The Lord be with you.", "And with your spirit.")
+                    + "<br/>"
+                    + _dialogue_line(
                         "A reading from the holy Gospel according to the Evangelist.",
                         "Glory to you, O Lord.",
                     ),
                     styles["response"],
                 ),
             )
-        _block(story, styles, head, gt)
+        _heading(story, styles, head)
+        if gt:
+            _add(story, _P(_html_with_bold_quote(gt, quote), styles["body"]))
         if not cfg.get("drop_dialogues"):
             _add(
                 story,
@@ -927,7 +1080,14 @@ def _build_mass_flow(
                 ),
             )
     if prayers.get("creed"):
-        _block(story, styles, "Profession of Faith (Creed)", prayer("creed"), as_all=True)
+        _block(
+            story,
+            styles,
+            "Profession of Faith (Creed)",
+            prayer("creed"),
+            continuous=True,
+            prose=True,
+        )
 
     # --- Liturgy of the Eucharist ---
     _add(story, _P("<u>Liturgy of the Eucharist</u>", styles["title"]))
@@ -937,12 +1097,12 @@ def _build_mass_flow(
     )
     _block(story, styles, "Pray, brethren", prayer("pray_brethren"))
     _block(story, styles, "Preface dialogue", prayer("preface"))
-    _block(story, styles, "Sanctus", prayer("sanctus"))
+    _block(story, styles, "Sanctus", prayer("sanctus"), continuous=True)
     _block(story, styles, "Mystery of Faith", prayer("mystery"))
-    _block(story, styles, "Our Father", prayer("our_father"))
+    _block(story, styles, "Our Father", prayer("our_father"), continuous=True)
     _block(story, styles, "Embolism & Doxology", prayer("communion_deliver"))
     _block(story, styles, "Sign of Peace", prayer("sign_peace"))
-    _block(story, styles, "Lamb of God", prayer("lamb"))
+    _block(story, styles, "Lamb of God", prayer("lamb"), continuous=True)
     _block(story, styles, "Communion", prayer("communion_dialog"))
     _add_song(
         story, styles, by.get("communion_1"), "Communion",
@@ -1258,6 +1418,7 @@ def generate_mass_leaflet(
         "prayers": prayers,
         "songs": song_rows,
         "announcements": list(announcements or []),
+        "mass_language": mass_language,
     }
 
     cells, scale_used, tier_used = _fit_flowables(
