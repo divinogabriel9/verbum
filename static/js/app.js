@@ -8785,7 +8785,7 @@
       massDraftSkipRestore = true;
       archiveMassBuilderDraftToPrevious();
       clearMassBuilderDraft();
-      try { sessionStorage.removeItem("verbumDeckThemePrompted"); } catch (_e) { /* ignore */ }
+      // Keep the forever slide-theme choice — do not re-ask on “Start new Mass”.
       if (typeof resetMassSectionMedia === "function") resetMassSectionMedia();
       closeHomeMassNewModal();
       showRoute("/mass/builder");
@@ -12246,7 +12246,8 @@
     // Divider style is independent: divider2 (Stone & Light) | divider3 (Gospel).
     // Legacy divider1 (Classic) maps to divider3.
     var DECK_THEME_DEFAULT_KEY = "verbumDefaultDeckThemeId";
-    var DECK_THEME_SESSION_KEY = "verbumDeckThemePrompted";
+    // Forever flag — startup theme chooser is a one-time ask.
+    var DECK_THEME_PROMPTED_KEY = "verbumDeckThemePrompted";
     var DIVIDER_STYLE_DEFAULT_KEY = "verbumDefaultDividerStyle";
     var DIVIDER_STYLES = {
       divider2: { id: "divider2", name: "Stone & Light", note: "Gospel quote with citation, celebrant on the right, bold title." },
@@ -12611,6 +12612,19 @@
       setUiOverlayOpen($("deck-theme-modal"), false);
     }
 
+    function hasChosenDeckThemeForever() {
+      try {
+        if (localStorage.getItem(DECK_THEME_PROMPTED_KEY) === "1") return true;
+        // Already saved a default → treat as chosen (no more startup ask).
+        if (localStorage.getItem(DECK_THEME_DEFAULT_KEY)) return true;
+      } catch (_e) { /* ignore */ }
+      return false;
+    }
+
+    function markDeckThemeChosenForever() {
+      try { localStorage.setItem(DECK_THEME_PROMPTED_KEY, "1"); } catch (_e) { /* ignore */ }
+    }
+
     function openDeckThemeChooser(options) {
       const o = options || {};
       deckThemeModalMode = o.mode === "review" ? "review" : "startup";
@@ -12621,28 +12635,35 @@
       const title = $("deck-theme-modal-title");
       const desc = $("deck-theme-modal-desc");
       const closeBtn = $("deck-theme-modal-close");
+      const onceBtn = $("deck-theme-once");
+      const defaultBtn = $("deck-theme-default");
       if (title) title.textContent = deckThemeModalMode === "review" ? "Change slide theme" : "Choose your slide theme";
       if (desc) {
         desc.textContent = deckThemeModalMode === "review"
-          ? "Update how this Mass deck looks. Save as default if you want it next time too."
-          : "Pick how Mass slides look. You can change this later under Additional Details.";
+          ? "Update how Mass decks look. This becomes your saved preference."
+          : "Pick how Mass slides look. We’ll remember this choice — you can change it later under Additional Details.";
       }
       if (closeBtn) closeBtn.hidden = deckThemeModalMode !== "review";
+      // Startup is a one-time forever save — no “this Mass only”.
+      if (onceBtn) onceBtn.hidden = deckThemeModalMode !== "review";
+      if (defaultBtn) {
+        defaultBtn.textContent = deckThemeModalMode === "review" ? "Save" : "Continue";
+      }
       setUiOverlayOpen($("deck-theme-modal"), true);
     }
 
     function confirmDeckThemeChoice(saveDefault) {
-      setActiveDeckTheme(deckThemeModalPendingId, { saveDefault: !!saveDefault });
-      setActiveDividerStyle(deckDividerModalPendingId, { saveDefault: !!saveDefault });
-      try { sessionStorage.setItem(DECK_THEME_SESSION_KEY, "1"); } catch (_e) { /* ignore */ }
+      // Startup always persists forever; review honors the button (both save).
+      const persist = deckThemeModalMode === "startup" ? true : !!saveDefault;
+      setActiveDeckTheme(deckThemeModalPendingId, { saveDefault: persist });
+      setActiveDividerStyle(deckDividerModalPendingId, { saveDefault: persist });
+      markDeckThemeChosenForever();
       closeDeckThemeChooser();
     }
 
     function maybePromptDeckThemeOnStartup() {
       if (typeof shouldSkipStartupPopups === "function" && shouldSkipStartupPopups()) return;
-      try {
-        if (sessionStorage.getItem(DECK_THEME_SESSION_KEY) === "1") return;
-      } catch (_e) { /* ignore */ }
+      if (hasChosenDeckThemeForever()) return;
       const preferred = (() => {
         try {
           return localStorage.getItem(DECK_THEME_DEFAULT_KEY) || activeTheme.id || "theme1";
@@ -12710,7 +12731,7 @@
           selectDividerStyleOption(btn.getAttribute("data-divider-style"));
         });
       }
-      $("deck-theme-once") && $("deck-theme-once").addEventListener("click", () => confirmDeckThemeChoice(false));
+      $("deck-theme-once") && $("deck-theme-once").addEventListener("click", () => confirmDeckThemeChoice(true));
       $("deck-theme-default") && $("deck-theme-default").addEventListener("click", () => confirmDeckThemeChoice(true));
       $("deck-theme-modal-close") && $("deck-theme-modal-close").addEventListener("click", closeDeckThemeChooser);
       $("deck-theme-modal-backdrop") && $("deck-theme-modal-backdrop").addEventListener("click", () => {

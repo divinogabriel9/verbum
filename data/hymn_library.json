@@ -791,20 +791,37 @@
       "added_at": "2026-11-28T02:32:24.413271+00:00",
       "language": "English",
       "updated_at": "2026-11-28T23:33:09.633180+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:7xtpJ4Q_Q-4",
+        "youtube_id": "7xtpJ4Q_Q-4",
+        "youtube_url": "https://www.youtube.com/watch?v=7xtpJ4Q_Q-4",
+        "display_name": "O Come O Come Emmanuel"
+      },
       "gospel_moods": [
         "triumphant",
         "solemn",
         "mercy",
         "journey",
         "reverent"
+      ]
+    },
+    {
+      "id": "o_come_divine_messiah",
+      "title": "O Come Divine Messiah",
+      "author": "",
+      "lyrics": "Verse 1\nO Come, Divine Messiah!\nThe World In Silence Waits The Day\nWhen Hope Shall Sing Its Triumph,\nAnd Sadness Flee Away.\n\nVerse 2\nDear Savior Haste;\nCome, Come To Earth,\nDispel The Night And Show Your Face,\nAnd Bid Us Hail The Dawn Of Grace.\n\nVerse 3\nO Come, Divine Messiah!\nThe World In Silence Waits The Day\nWhen Hope Shall Sing Its Triumph,\nAnd Sadness Flee Away.\n\nVerse 4\nO Christ, Whom Nations Sigh For,\nWhom Priest And Prophet Long\nForetold,\nCome Break The Captive Fetters;\nRedeem The Long-lost Fold.\n\nVerse 5\nDear Savior Haste;\nCome, Come To Earth,\nDispel The Night And Show Your Face,\nAnd Bid Us Hail The Dawn Of Grace.\n\nVerse 6\nO Come, Divine Messiah!\nThe World In Silence Waits The Day\nWhen Hope Shall Sing Its Triumph,\nAnd Sadness Flee Away.\n\nVerse 7\nYou Come In Peace And Meekness,\nAnd Lowly Will Your Cradle Be;\nAll Clothed In Human Weakness\nShall We Your Godhead See.\n\nVerse 8\nDear Savior Haste;\nCome, Come To Earth,\nDispel The Night And Show Your Face,\nAnd Bid Us Hail The Dawn Of Grace.\n\nVerse 9\nO Come, Divine Messiah!\nThe World In Silence Waits The Day\nWhen Hope Shall Sing Its Triumph,\nAnd Sadness Flee Away.",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
       ],
-      "audio_media": {
-        "basename": "yt:7xtpJ4Q_Q-4",
-        "display_name": "O Come O Come Emmanuel",
-        "source": "youtube",
-        "youtube_id": "7xtpJ4Q_Q-4",
-        "youtube_url": "https://www.youtube.com/watch?v=7xtpJ4Q_Q-4"
-      }
+      "added_at": "2026-11-29T04:44:33.231071+00:00",
+      "language": "English",
+      "updated_at": "2026-11-29T04:44:33.231071+00:00",
+      "gospel_moods": [
+        "triumphant",
+        "mercy"
+      ]
     }
   ],
   "offertory": [
@@ -1324,26 +1341,26 @@
       "added_at": "2026-07-24T17:02:49.791434+00:00",
       "language": "Tagalog",
       "updated_at": "2026-11-28T23:32:44.709932+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:woL_-AX43VQ",
+        "youtube_id": "woL_-AX43VQ",
+        "youtube_url": "https://www.youtube.com/watch?v=woL_-AX43VQ",
+        "display_name": "Alay Namin"
+      },
       "gospel_moods": [
         "reverent",
         "solemn"
       ],
-      "audio_media": {
-        "basename": "yt:woL_-AX43VQ",
-        "display_name": "Alay Namin",
-        "source": "youtube",
-        "youtube_id": "woL_-AX43VQ",
-        "youtube_url": "https://www.youtube.com/watch?v=woL_-AX43VQ"
-      },
       "audio_preview": {
-        "basename": "preview_offertory_alay_namin_10.mp3",
-        "display_name": "Alay Namin · 10s",
-        "duration_sec": 10,
-        "start_sec": 8.18,
-        "source": "preview",
         "method": "words",
+        "source": "preview",
+        "basename": "preview_offertory_alay_namin_10.mp3",
+        "start_sec": 8.18,
         "youtube_id": "woL_-AX43VQ",
-        "youtube_url": "https://www.youtube.com/watch?v=woL_-AX43VQ"
+        "youtube_url": "https://www.youtube.com/watch?v=woL_-AX43VQ",
+        "display_name": "Alay Namin · 10s",
+        "duration_sec": 10
       }
     },
     {
@@ -2544,25 +2561,25 @@
       "added_at": "2026-11-28T02:35:07.799724+00:00",
       "language": "English",
       "updated_at": "2026-11-28T23:30:08.994793+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:YvbzO1JkT6Q",
+        "youtube_id": "YvbzO1JkT6Q",
+        "youtube_url": "https://www.youtube.com/watch?v=YvbzO1JkT6Q",
+        "display_name": "Hangad Simeon's Canticle"
+      },
       "gospel_moods": [
         "triumphant"
       ],
-      "audio_media": {
-        "basename": "yt:YvbzO1JkT6Q",
-        "display_name": "Hangad Simeon's Canticle",
-        "source": "youtube",
-        "youtube_id": "YvbzO1JkT6Q",
-        "youtube_url": "https://www.youtube.com/watch?v=YvbzO1JkT6Q"
-      },
       "audio_preview": {
-        "basename": "preview_communion_hangad_simeon_s_canticle_10.mp3",
-        "display_name": "Hangad Simeon's Canticle · 10s",
-        "duration_sec": 10,
-        "start_sec": 22.88,
-        "source": "preview",
         "method": "chorus",
+        "source": "preview",
+        "basename": "preview_communion_hangad_simeon_s_canticle_10.mp3",
+        "start_sec": 22.88,
         "youtube_id": "YvbzO1JkT6Q",
-        "youtube_url": "https://www.youtube.com/watch?v=YvbzO1JkT6Q"
+        "youtube_url": "https://www.youtube.com/watch?v=YvbzO1JkT6Q",
+        "display_name": "Hangad Simeon's Canticle · 10s",
+        "duration_sec": 10
       }
     },
     {
@@ -2577,25 +2594,25 @@
       "added_at": "2026-11-28T02:36:41.664814+00:00",
       "language": "English",
       "updated_at": "2026-11-28T23:31:36.582900+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:We0sXJBWQ70",
+        "youtube_id": "We0sXJBWQ70",
+        "youtube_url": "https://www.youtube.com/watch?v=We0sXJBWQ70",
+        "display_name": "The Face Of God"
+      },
       "gospel_moods": [
         "solemn"
       ],
-      "audio_media": {
-        "basename": "yt:We0sXJBWQ70",
-        "display_name": "The Face Of God",
-        "source": "youtube",
-        "youtube_id": "We0sXJBWQ70",
-        "youtube_url": "https://www.youtube.com/watch?v=We0sXJBWQ70"
-      },
       "audio_preview": {
-        "basename": "preview_communion_the_face_of_god_10.mp3",
-        "display_name": "The Face Of God · 10s",
-        "duration_sec": 10,
-        "start_sec": 3.2,
-        "source": "preview",
         "method": "chorus",
+        "source": "preview",
+        "basename": "preview_communion_the_face_of_god_10.mp3",
+        "start_sec": 3.2,
         "youtube_id": "We0sXJBWQ70",
-        "youtube_url": "https://www.youtube.com/watch?v=We0sXJBWQ70"
+        "youtube_url": "https://www.youtube.com/watch?v=We0sXJBWQ70",
+        "display_name": "The Face Of God · 10s",
+        "duration_sec": 10
       }
     }
   ],

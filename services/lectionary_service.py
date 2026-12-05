@@ -427,16 +427,30 @@ def get_liturgical_data(
     """
     lang = normalize_mass_language(language)
     if lang == "tagalog":
-        return fetch_tagalog_liturgical_data(
+        payload = fetch_tagalog_liturgical_data(
             date,
             use_readings_cache=use_cache,
             force_refresh=force_refresh,
         )
-    if lang == "cebuano":
-        return fetch_cebuano_liturgical_data(
+        if payload:
+            return payload
+        # Order-of-Mass Tagalog still works with English readings when Awit is
+        # unreachable (proxy / Cloudflare / missing day post).
+        print(
+            f"⚠️ Tagalog readings unavailable for {date.strip()}; "
+            "falling back to English lectionary"
+        )
+    elif lang == "cebuano":
+        payload = fetch_cebuano_liturgical_data(
             date,
             use_readings_cache=use_cache,
             force_refresh=force_refresh,
+        )
+        if payload:
+            return payload
+        print(
+            f"⚠️ Cebuano readings unavailable for {date.strip()}; "
+            "falling back to English lectionary"
         )
 
     try:

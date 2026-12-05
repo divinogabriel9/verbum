@@ -605,7 +605,7 @@
             intent !== "practice-lyrics" &&
             intent !== "billing"
           ) {
-            next.searchParams.set("welcome", "1");
+          next.searchParams.set("welcome", "1");
           }
           return next.pathname + next.search + next.hash;
         } catch (_e2) {
@@ -643,7 +643,7 @@
             intent !== "billing" &&
             signupIntent !== "billing"
           ) {
-            setMobileWelcomePending();
+        setMobileWelcomePending();
           }
         } catch (_e) {
           setMobileWelcomePending();
@@ -2412,7 +2412,7 @@
 
       if (wantsSwitchAccount() && !isAuthCallback()) {
         clearSuperadminUnlockCache();
-        await client.auth.signOut();
+            await client.auth.signOut();
         clearSwitchAccountParam();
       } else if (wantsSwitchAccount()) {
         // OAuth/magic-link return: keep the new session; drop switch so it can't loop.
@@ -2526,19 +2526,19 @@
             // Fall through to bind form submit for onboarding.
           } else {
             window.location.href = onboardingUrl();
-            return;
-          }
+        return;
+      }
         } else if (existingUser && mode === "sign-up") {
           redirectAfterAuth();
           return;
         } else if (existingUser && mode === "sign-in") {
-          showExistingSession(existingUser);
-          return;
+        showExistingSession(existingUser);
+        return;
         } else {
           showLoginForm();
-        }
+      }
       } else {
-        showLoginForm();
+      showLoginForm();
       }
 
       if (form) {
@@ -2605,14 +2605,14 @@
             const credErr = validateCredentialsFields({ skipClear: true });
             if (credErr) return;
           } else {
-            if (!email || !password) {
-              showError("Email and password are required.");
-              return;
-            }
-            if (password.length < 8) {
-              showError("Password must be at least 8 characters.");
-              return;
-            }
+          if (!email || !password) {
+            showError("Email and password are required.");
+            return;
+          }
+          if (password.length < 8) {
+            showError("Password must be at least 8 characters.");
+            return;
+          }
           }
           if (mode === "sign-up" && inviteOnly && !inviteToken && !hasDesignerIntent()) {
             showError("A valid invitation link is required to create an account.");
@@ -2701,7 +2701,7 @@
               if (session) {
                 await finishAuthWithSession(session);
               } else {
-                redirectAfterAuth();
+              redirectAfterAuth();
               }
             }
           } catch (err) {

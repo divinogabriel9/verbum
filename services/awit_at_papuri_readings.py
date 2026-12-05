@@ -181,7 +181,11 @@ def _entry_usable(entry: dict[str, str]) -> bool:
 
 def _http_get(url: str) -> Optional[str]:
     try:
-        resp = requests.get(url, headers=_BROWSER_HEADERS, timeout=28)
+        # Ignore ambient HTTP(S)_PROXY — broken proxies surface as 403 tunnel
+        # failures and blank Tagalog Mass dates for otherwise valid YYYY-MM-DD.
+        with requests.Session() as session:
+            session.trust_env = False
+            resp = session.get(url, headers=_BROWSER_HEADERS, timeout=28)
         if resp.status_code != 200 or not resp.text:
             logger.warning("Awit at Papuri HTTP %s for %s", resp.status_code, url)
             return None

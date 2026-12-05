@@ -3667,7 +3667,7 @@
       massDraftSkipRestore = true;
       archiveMassBuilderDraftToPrevious();
       clearMassBuilderDraft();
-      try { sessionStorage.removeItem("verbumDeckThemePrompted"); } catch (_e) { /* ignore */ }
+      // Keep the forever slide-theme choice — do not re-ask on “Start new Mass”.
       if (typeof resetMassSectionMedia === "function") resetMassSectionMedia();
       closeHomeMassNewModal();
       showRoute("/mass/builder");
