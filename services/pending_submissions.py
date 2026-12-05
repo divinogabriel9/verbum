@@ -797,6 +797,77 @@ def sync_celebrants_to_supabase_profiles() -> None:
             _sync_legacy_church_profile(uid, parish)
 
 
+def list_pending_songs_for_parish(parish_id: str) -> list[dict[str, Any]]:
+    """Pending song submissions for one parish (president review)."""
+    pid = (parish_id or "").strip()
+    if not pid:
+        return []
+    return [
+        row
+        for row in list_pending_songs()
+        if str(row.get("parish_id") or "").strip() == pid
+    ]
+
+
+def approve_practice_lyric_update_as_parish(
+    submission_id: str,
+    *,
+    parish_id: str,
+    acting_user_id: str | None = None,
+) -> dict[str, Any]:
+    """Parish president: approve a practice lyric edit as a parish override (not global)."""
+    pid = (parish_id or "").strip()
+    sid = (submission_id or "").strip()
+    if not pid or not sid:
+        return {"ok": False, "error": "Parish and submission are required."}
+
+    pending = list_pending_songs_for_parish(pid)
+    row = next((r for r in pending if str(r.get("id") or "") == sid), None)
+    if not row:
+        return {"ok": False, "error": "Submission not found for this parish."}
+    payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+    if not payload.get("update_existing") or not str(payload.get("hymn_id") or "").strip():
+        return {
+            "ok": False,
+            "error": "Parish presidents can only approve practice lyric updates of existing songs.",
+        }
+
+    from services.parish_hymn_overrides import save_override
+
+    hymn_id = str(payload.get("hymn_id") or "").strip()
+    section = str(
+        (list(payload.get("sections") or [])[:1] or ["meditation"])[0] or "meditation"
+    ).strip().lower()
+    result = save_override(
+        pid,
+        hymn_id=hymn_id,
+        section=section,
+        lyrics=str(payload.get("lyrics") or ""),
+        title=str(payload.get("title") or ""),
+        updated_by=acting_user_id,
+        language=str(payload.get("language") or ""),
+        author=str(payload.get("author") or ""),
+        origin="override",
+    )
+    if not result.get("ok"):
+        return result
+
+    if supabase_enabled():
+        resolved = _resolve_submission_db(
+            sid, "approved", acting_user_id=acting_user_id
+        )
+    else:
+        resolved = _set_submission_status_json(_SONGS_PATH, sid, "approved")
+    _log_admin_action(
+        actor_user_id=acting_user_id,
+        action="approve_parish_override",
+        entity_type="song_submission",
+        entity_id=sid,
+        detail={"hymn_id": hymn_id, "parish_id": pid, "source": "practice_edit"},
+    )
+    return {"ok": True, "override": result, "submission": resolved or row}
+
+
 def approve_song_submission(
     submission_id: str,
     *,
@@ -811,17 +882,45 @@ def approve_song_submission(
     if not row:
         return {"ok": False, "error": "Submission not found."}
     payload = row.get("payload") or {}
-    result = save_lyrics_song(
-        title=str(payload.get("title") or ""),
-        lyrics=str(payload.get("lyrics") or ""),
-        sections=list(payload.get("sections") or []),
-        language=str(payload.get("language") or "English"),
-        author=str(payload.get("author") or ""),
-        gospel_moods=list(payload.get("gospel_moods") or []) or None,
-        updated_by=acting_user_id,
-    )
-    if not result.get("ok"):
-        return result
+    hymn_id = str(payload.get("hymn_id") or "").strip()
+    update_existing = bool(payload.get("update_existing"))
+    sections = list(payload.get("sections") or [])
+    section = str((sections[:1] or ["meditation"])[0] or "meditation").strip().lower()
+    lyrics = str(payload.get("lyrics") or "")
+    if update_existing and hymn_id:
+        from services.song_catalog import update_lyrics
+
+        if update_lyrics(section, hymn_id, lyrics):
+            result = {
+                "ok": True,
+                "id": hymn_id,
+                "title": str(payload.get("title") or ""),
+                "section": section,
+            }
+        else:
+            result = save_lyrics_song(
+                title=str(payload.get("title") or ""),
+                lyrics=lyrics,
+                sections=sections or [section],
+                language=str(payload.get("language") or "English"),
+                author=str(payload.get("author") or ""),
+                gospel_moods=list(payload.get("gospel_moods") or []) or None,
+                updated_by=acting_user_id,
+            )
+            if not result.get("ok"):
+                return result
+    else:
+        result = save_lyrics_song(
+            title=str(payload.get("title") or ""),
+            lyrics=lyrics,
+            sections=sections,
+            language=str(payload.get("language") or "English"),
+            author=str(payload.get("author") or ""),
+            gospel_moods=list(payload.get("gospel_moods") or []) or None,
+            updated_by=acting_user_id,
+        )
+        if not result.get("ok"):
+            return result
 
     # Link parish-original song to the new global id (keeps parish copy usable).
     parish_id = str(row.get("parish_id") or "").strip()

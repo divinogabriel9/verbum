@@ -293,6 +293,36 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .practice-library-confirm-label {
+      display: block;
+      margin: 12px 0 6px;
+      font-size: 0.78rem;
+      font-weight: 650;
+      color: var(--muted);
+    }
+    .practice-library-confirm-input {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 10px 12px;
+      font: inherit;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .practice-library-confirm-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .practice-library-confirm-actions .practice-member-close,
+    .practice-library-confirm-actions .practice-top__action {
+      margin-top: 0;
+      flex: 1 1 0;
+      width: auto;
+    }
     .practice-top__eyebrow {
       margin: 0 0 4px;
       font-size: 0.72rem;
@@ -1229,6 +1259,7 @@
           </button>
           <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-send-member" hidden>Send to Mass</button>
           <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-leader-mode" hidden>Leader mode</button>
+          <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-library-action" hidden>Save to library</button>
           <button type="button" class="practice-top__action" id="practice-lead-action" hidden>Edit</button>
         </div>
       </div>
@@ -1239,7 +1270,7 @@
           <span id="practice-presence-label">1 online</span>
         </div>
       </div>
-      <p class="practice-lead-note" id="practice-lead-note" hidden>Tap a song title to change it. Turn blocks off, color Man/Woman lines, duplicate or reorder sections, then Save. Use Send to Mass to email the lyric order to a parish teammate for this Mass PPTX only.</p>
+      <p class="practice-lead-note" id="practice-lead-note" hidden>Tap a song title to change it. Turn blocks off, color Man/Woman lines, duplicate or reorder sections, then Save for choir (this practice only) or Save to library.</p>
     </header>
 
     <div class="practice-member-overlay" id="practice-member-overlay" hidden>
@@ -1249,6 +1280,20 @@
         <ul class="practice-member-list" id="practice-member-list"></ul>
         <p class="practice-member-status" id="practice-member-status" hidden></p>
         <button type="button" class="practice-member-close" id="practice-member-close">Close</button>
+      </div>
+    </div>
+
+    <div class="practice-member-overlay" id="practice-library-confirm-overlay" hidden>
+      <div class="practice-member-sheet" role="dialog" aria-modal="true" aria-labelledby="practice-library-confirm-title">
+        <h2 id="practice-library-confirm-title">Save to library</h2>
+        <p id="practice-library-confirm-copy">This submits your lyric edits for approval by a superadmin or your parish president. Type <strong>confirm</strong> to proceed.</p>
+        <label for="practice-library-confirm-input" class="practice-library-confirm-label">Type confirm</label>
+        <input type="text" id="practice-library-confirm-input" class="practice-library-confirm-input" autocomplete="off" spellcheck="false" maxlength="32" placeholder="confirm" />
+        <p class="practice-member-status" id="practice-library-confirm-status" hidden></p>
+        <div class="practice-library-confirm-actions">
+          <button type="button" class="practice-member-close" id="practice-library-confirm-cancel">Cancel</button>
+          <button type="button" class="practice-top__action" id="practice-library-confirm-submit" disabled>Submit for approval</button>
+        </div>
       </div>
     </div>
 
@@ -1298,7 +1343,58 @@
         const headers = Object.assign({}, extra || {});
         const deviceId = getPracticeDeviceId();
         if (deviceId) headers["X-Practice-Device-Id"] = deviceId;
+        if (authAccessToken) headers["Authorization"] = "Bearer " + authAccessToken;
         return headers;
+      }
+
+      var authAccessToken = "";
+      var authIsSuperadmin = false;
+      var authReady = false;
+
+      function readStoredAccessToken() {
+        try {
+          for (var i = 0; i < localStorage.length; i += 1) {
+            var key = localStorage.key(i);
+            if (!key || key.indexOf("sb-") !== 0 || key.indexOf("-auth-token") < 0) continue;
+            var raw = localStorage.getItem(key);
+            if (!raw) continue;
+            var parsed = JSON.parse(raw);
+            var token = "";
+            if (parsed && typeof parsed === "object") {
+              token = parsed.access_token
+                || (parsed.currentSession && parsed.currentSession.access_token)
+                || (parsed.session && parsed.session.access_token)
+                || "";
+            }
+            if (token) return String(token);
+          }
+        } catch (_e) { /* ignore */ }
+        return "";
+      }
+
+      async function refreshPracticeAuth() {
+        authAccessToken = readStoredAccessToken();
+        authIsSuperadmin = false;
+        if (!authAccessToken) {
+          authReady = true;
+          return;
+        }
+        try {
+          const res = await fetch("/api/auth/me", {
+            credentials: "same-origin",
+            headers: { Authorization: "Bearer " + authAccessToken },
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (data && data.authenticated) {
+            const role = String((data.role || (data.membership && data.membership.role) || "")).toLowerCase();
+            authIsSuperadmin = role === "superadmin" || !!(data.membership && data.membership.is_superadmin);
+          } else {
+            authAccessToken = "";
+          }
+        } catch (_e) {
+          /* keep token; SA flag stays false */
+        }
+        authReady = true;
       }
 
       const fetchOpts = { credentials: "same-origin", headers: practiceFetchHeaders() };
@@ -1311,6 +1407,13 @@
       const presenceLabel = document.getElementById("practice-presence-label");
       const footnote = document.getElementById("practice-footnote");
       const leadAction = document.getElementById("practice-lead-action");
+      const libraryAction = document.getElementById("practice-library-action");
+      const libraryOverlay = document.getElementById("practice-library-confirm-overlay");
+      const libraryConfirmInput = document.getElementById("practice-library-confirm-input");
+      const libraryConfirmSubmit = document.getElementById("practice-library-confirm-submit");
+      const libraryConfirmCancel = document.getElementById("practice-library-confirm-cancel");
+      const libraryConfirmStatus = document.getElementById("practice-library-confirm-status");
+      const libraryConfirmCopy = document.getElementById("practice-library-confirm-copy");
       const leaderModeBtn = document.getElementById("practice-leader-mode");
       const leadNote = document.getElementById("practice-lead-note");
       const sendMemberBtn = document.getElementById("practice-send-member");
@@ -1778,26 +1881,38 @@
           leaderModeBtn.hidden = !!state.isLeader;
           leaderModeBtn.disabled = false;
         }
-        if (!leadAction) return;
         if (!state.isLeader) {
-          leadAction.hidden = true;
+          if (leadAction) leadAction.hidden = true;
+          if (libraryAction) libraryAction.hidden = true;
           if (sendMemberBtn) sendMemberBtn.hidden = true;
           if (leadNote) leadNote.hidden = true;
           return;
         }
-        leadAction.hidden = false;
-        leadAction.disabled = false;
+        if (leadAction) {
+          leadAction.hidden = false;
+          leadAction.disabled = false;
+        }
         if (sendMemberBtn) {
           sendMemberBtn.hidden = false;
           sendMemberBtn.disabled = false;
         }
         if (state.editing) {
-          leadAction.textContent = "Save";
-          leadAction.classList.remove("practice-top__action--secondary");
+          if (leadAction) {
+            leadAction.textContent = "Save for choir";
+            leadAction.classList.remove("practice-top__action--secondary");
+          }
+          if (libraryAction) {
+            libraryAction.hidden = false;
+            libraryAction.disabled = false;
+            libraryAction.textContent = authIsSuperadmin ? "Save to library" : "Save to library";
+          }
           if (leadNote) leadNote.hidden = false;
         } else {
-          leadAction.textContent = "Edit";
-          leadAction.classList.add("practice-top__action--secondary");
+          if (leadAction) {
+            leadAction.textContent = "Edit";
+            leadAction.classList.add("practice-top__action--secondary");
+          }
+          if (libraryAction) libraryAction.hidden = true;
           if (leadNote) leadNote.hidden = true;
         }
       }
@@ -2137,6 +2252,7 @@
         tabs.hidden = true;
         footnote.hidden = true;
         if (leadAction) leadAction.hidden = true;
+        if (libraryAction) libraryAction.hidden = true;
         if (leaderModeBtn) leaderModeBtn.hidden = true;
         if (sendMemberBtn) sendMemberBtn.hidden = true;
         if (leadNote) leadNote.hidden = true;
@@ -2596,6 +2712,7 @@
           footnote.hidden = true;
           if (presence) presence.hidden = true;
           if (leadAction) leadAction.hidden = true;
+        if (libraryAction) libraryAction.hidden = true;
           if (leaderModeBtn) leaderModeBtn.hidden = true;
           if (leadNote) leadNote.hidden = true;
           setPracticeChromeReady(false);
@@ -3060,20 +3177,8 @@
         }, TAB_EXIT_MS);
       }
 
-      async function savePracticeEdits(opts) {
-        opts = opts || {};
-        const keepEditing = !!opts.keepEditing;
-        if (!state.isLeader || !state.editing || !leadToken) return false;
-        flushCurrentSongEdits();
-        if (!state.dirty) {
-          if (!keepEditing) exitEditMode();
-          return true;
-        }
-        if (leadAction) {
-          leadAction.disabled = true;
-          leadAction.textContent = "Saving…";
-        }
-        const songs = state.songs.map(function (song) {
+      function buildPracticeSongsPayload() {
+        return state.songs.map(function (song) {
           const ytId = practiceYoutubeId(song);
           const payload = {
             hymn_id: song.hymn_id || "",
@@ -3099,6 +3204,144 @@
           }
           return payload;
         });
+      }
+
+      function closeLibraryConfirm() {
+        if (libraryOverlay) libraryOverlay.hidden = true;
+        if (libraryConfirmInput) libraryConfirmInput.value = "";
+        if (libraryConfirmSubmit) libraryConfirmSubmit.disabled = true;
+        if (libraryConfirmStatus) {
+          libraryConfirmStatus.hidden = true;
+          libraryConfirmStatus.textContent = "";
+          libraryConfirmStatus.classList.remove("is-error");
+        }
+      }
+
+      function openLibraryConfirm() {
+        if (!libraryOverlay) return;
+        if (libraryConfirmCopy) {
+          libraryConfirmCopy.innerHTML = authIsSuperadmin
+            ? "This will update the global song library with your practice lyric edits."
+            : 'This submits your lyric edits for approval by a superadmin or your parish president. Type <strong>confirm</strong> to proceed.';
+        }
+        if (libraryConfirmSubmit) {
+          libraryConfirmSubmit.textContent = authIsSuperadmin ? "Save to library" : "Submit for approval";
+        }
+        libraryOverlay.hidden = false;
+        if (libraryConfirmInput) {
+          libraryConfirmInput.value = "";
+          libraryConfirmInput.focus();
+        }
+        if (libraryConfirmSubmit) libraryConfirmSubmit.disabled = true;
+      }
+
+      function syncLibraryConfirmEnabled() {
+        if (!libraryConfirmSubmit || !libraryConfirmInput) return;
+        const ok = String(libraryConfirmInput.value || "").trim().toLowerCase() === "confirm";
+        libraryConfirmSubmit.disabled = !ok;
+      }
+
+      async function postPracticeLibrarySave(confirmText) {
+        if (!state.isLeader || !leadToken) return false;
+        flushCurrentSongEdits();
+        if (libraryAction) {
+          libraryAction.disabled = true;
+          libraryAction.textContent = "Saving…";
+        }
+        if (leadAction) leadAction.disabled = true;
+        try {
+          await refreshPracticeAuth();
+          if (!authAccessToken) {
+            throw new Error("Sign in to LiturgyFlow in another tab, then try again.");
+          }
+          const res = await fetch("/api/practice/" + encodeURIComponent(token) + "/lyrics/library", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: practiceFetchHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              lead_token: leadToken,
+              songs: buildPracticeSongsPayload(),
+              confirm: confirmText || "",
+            }),
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (res.status === 409) {
+            dropLeaderMode(data.detail || "Another leader took over. You’re back in guest view.");
+            return false;
+          }
+          if (res.status === 401) {
+            throw new Error(data.detail || "Sign in to LiturgyFlow to save to the library.");
+          }
+          if (!res.ok || !data.ok) {
+            throw new Error(data.detail || data.error || "Could not save to library.");
+          }
+          applyPracticePayload(data, { resetDirty: true, exitEditing: false });
+          state.editing = true;
+          const lib = data.library || {};
+          if (lib && lib.ok === false) {
+            throw new Error(lib.error || lib.message || "Could not save to library.");
+          }
+          showSyncToast(lib.message || (authIsSuperadmin ? "Saved to library" : "Submitted for approval"));
+          renderCurrentSong();
+          syncLeadChrome();
+          closeLibraryConfirm();
+          return true;
+        } catch (err) {
+          setDirty(true);
+          showSyncToast(err.message || "Library save failed");
+          if (libraryConfirmStatus) {
+            libraryConfirmStatus.hidden = false;
+            libraryConfirmStatus.textContent = err.message || "Library save failed";
+            libraryConfirmStatus.classList.add("is-error");
+          }
+          return false;
+        } finally {
+          if (libraryAction) {
+            libraryAction.disabled = false;
+            libraryAction.textContent = "Save to library";
+          }
+          if (leadAction) leadAction.disabled = false;
+          syncLeadChrome();
+        }
+      }
+
+      async function savePracticeLibraryEdits() {
+        if (!state.isLeader || !state.editing || !leadToken) return false;
+        flushCurrentSongEdits();
+        await refreshPracticeAuth();
+        if (!authAccessToken) {
+          showSyncToast("Sign in to LiturgyFlow to save to the library.");
+          return false;
+        }
+        const hasCatalog = (state.songs || []).some(function (s) {
+          return !!(s && String(s.hymn_id || "").trim());
+        });
+        if (!hasCatalog) {
+          showSyncToast("Only catalog-linked songs can be saved to the library.");
+          return false;
+        }
+        if (authIsSuperadmin) {
+          return postPracticeLibrarySave("confirm");
+        }
+        openLibraryConfirm();
+        return false;
+      }
+
+      async function savePracticeEdits(opts) {
+        opts = opts || {};
+        const keepEditing = !!opts.keepEditing;
+        if (!state.isLeader || !state.editing || !leadToken) return false;
+        flushCurrentSongEdits();
+        if (!state.dirty) {
+          if (!keepEditing) exitEditMode();
+          return true;
+        }
+        if (leadAction) {
+          leadAction.disabled = true;
+          leadAction.textContent = "Saving…";
+        }
+        if (libraryAction) libraryAction.disabled = true;
+        const songs = buildPracticeSongsPayload();
         try {
           const res = await fetch("/api/practice/" + encodeURIComponent(token) + "/lyrics", {
             method: "POST",
@@ -3122,7 +3365,8 @@
           return true;
         } catch (err) {
           setDirty(true);
-          if (leadAction) leadAction.textContent = "Save";
+          if (leadAction) leadAction.textContent = "Save for choir";
+          if (libraryAction) libraryAction.disabled = false;
           showSyncToast(err.message || "Save failed");
           return false;
         }
@@ -3222,6 +3466,7 @@
         tabs.hidden = true;
         footnote.hidden = true;
         if (leadAction) leadAction.hidden = true;
+        if (libraryAction) libraryAction.hidden = true;
         if (leaderModeBtn) leaderModeBtn.hidden = true;
         if (leadNote) leadNote.hidden = true;
         setPracticeChromeReady(false);
@@ -3261,6 +3506,37 @@
           else enterEditMode();
         });
       }
+      if (libraryAction) {
+        libraryAction.addEventListener("click", function () {
+          if (!state.isLeader || !state.editing) return;
+          void savePracticeLibraryEdits();
+        });
+      }
+      if (libraryConfirmInput) {
+        libraryConfirmInput.addEventListener("input", syncLibraryConfirmEnabled);
+        libraryConfirmInput.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            if (libraryConfirmSubmit && !libraryConfirmSubmit.disabled) {
+              void postPracticeLibrarySave("confirm");
+            }
+          }
+        });
+      }
+      if (libraryConfirmSubmit) {
+        libraryConfirmSubmit.addEventListener("click", function () {
+          void postPracticeLibrarySave("confirm");
+        });
+      }
+      if (libraryConfirmCancel) {
+        libraryConfirmCancel.addEventListener("click", closeLibraryConfirm);
+      }
+      if (libraryOverlay) {
+        libraryOverlay.addEventListener("click", function (ev) {
+          if (ev.target === libraryOverlay) closeLibraryConfirm();
+        });
+      }
+      void refreshPracticeAuth();
       if (sendMemberBtn) {
         sendMemberBtn.addEventListener("click", function () {
           void openMemberPicker();

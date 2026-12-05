@@ -322,3 +322,35 @@ def register_parish_routes(app) -> None:
         parish_id = _deck_dna_parish_id(session)
         clear_dna_supabase(parish_id)
         return {"ok": True, "parish_id": parish_id, "message": "Parish Deck DNA cleared. Theme 1 master restored."}
+
+    @app.get("/api/parish/submissions/songs/pending")
+    def api_parish_pending_songs(
+        session: AuthSession = Depends(require_parish_president),
+    ) -> dict[str, Any]:
+        from services.pending_submissions import list_pending_songs_for_parish
+
+        ctx = get_church_profile_context() or {}
+        parish_id = str(ctx.get("parish_id") or "").strip()
+        if not parish_id:
+            raise HTTPException(status_code=404, detail="Parish not found.")
+        return {"ok": True, "pending": list_pending_songs_for_parish(parish_id)}
+
+    @app.post("/api/parish/submissions/songs/{submission_id}/approve")
+    def api_parish_approve_song(
+        submission_id: str,
+        session: AuthSession = Depends(require_parish_president),
+    ) -> dict[str, Any]:
+        from services.pending_submissions import approve_practice_lyric_update_as_parish
+
+        ctx = get_church_profile_context() or {}
+        parish_id = str(ctx.get("parish_id") or "").strip()
+        if not parish_id:
+            raise HTTPException(status_code=404, detail="Parish not found.")
+        result = approve_practice_lyric_update_as_parish(
+            submission_id,
+            parish_id=parish_id,
+            acting_user_id=session.user.user_id,
+        )
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=result.get("error") or "Could not approve.")
+        return result

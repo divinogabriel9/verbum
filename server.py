@@ -2183,6 +2183,12 @@ class PracticeLyricsUpdateBody(BaseModel):
     songs: list[PracticeLyricSongUpdateBody] = Field(default_factory=list, max_length=24)
 
 
+class PracticeLyricsLibraryBody(BaseModel):
+    lead_token: str = Field(..., min_length=16, max_length=512)
+    songs: list[PracticeLyricSongUpdateBody] = Field(default_factory=list, max_length=24)
+    confirm: str = Field("", max_length=32)
+
+
 class PracticeSendToMemberBody(BaseModel):
     lead_token: str = Field(..., min_length=16, max_length=512)
     user_id: str = Field(..., min_length=8, max_length=128)
@@ -5093,6 +5099,42 @@ def api_practice_lyrics_update(
     result = update_practice_share_lyrics(tok, songs_update=songs)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error") or "Could not save.")
+    return JSONResponse(result, headers=practice_no_store_headers())
+
+
+@app.post("/api/practice/{token}/lyrics/library")
+def api_practice_lyrics_library(
+    token: str,
+    body: PracticeLyricsLibraryBody,
+    request: Request,
+    session: Optional[AuthSession] = Depends(optional_session),
+) -> Any:
+    """Save practice lyrics, then update library (SA) or submit for approval (choir)."""
+    from services.practice_library import save_practice_lyrics_to_library
+
+    if token.strip().lower() == "qr":
+        raise HTTPException(status_code=404, detail="Not found.")
+    tok = token.strip()
+    row = get_practice_share_by_token(tok)
+    if not row:
+        raise HTTPException(status_code=404, detail="This practice link is invalid or has expired.")
+    _require_practice_lead(request, tok, body.lead_token, row.get("expires_at"))
+    songs = [s.model_dump() for s in body.songs]
+    result = save_practice_lyrics_to_library(
+        token=tok,
+        songs_update=songs,
+        session=session,
+        confirm=body.confirm or "",
+    )
+    if result.get("requires_auth"):
+        raise HTTPException(status_code=401, detail=result.get("error") or "Sign in required.")
+    if result.get("requires_confirm"):
+        raise HTTPException(status_code=400, detail=result.get("error") or "Confirmation required.")
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result.get("error") or "Could not save.")
+    lib = result.get("library") if isinstance(result.get("library"), dict) else {}
+    if lib and not lib.get("ok") and not result.get("revision"):
+        raise HTTPException(status_code=400, detail=lib.get("error") or "Library save failed.")
     return JSONResponse(result, headers=practice_no_store_headers())
 
 

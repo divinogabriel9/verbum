@@ -4761,6 +4761,12 @@
           const title = escapeHtml(payload.title || "Untitled");
           const email = escapeHtml(row.submitted_by_email || row.submitted_by_user_id || "—");
           const sid = escapeHtml(String(row.id || ""));
+          const practiceEdit = !!(payload.update_existing || payload.source === "practice_edit");
+          const practiceNote = practiceEdit
+            ? "<br><span class=\"muted\" style=\"font-size:0.78rem;\">Practice lyric update" +
+              (payload.hymn_id ? (" · " + escapeHtml(String(payload.hymn_id))) : "") +
+              "</span>"
+            : "";
           const matches = Array.isArray(payload.possible_matches) ? payload.possible_matches : [];
           const matchNote = matches.length
             ? "<br><span class=\"status error\" style=\"font-size:0.78rem;\">Similar in catalog: " +
@@ -4769,7 +4775,7 @@
             : "";
           return (
             "<li style=\"display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);\">" +
-              "<span><strong>" + title + "</strong><br><span class=\"muted\">" + email + "</span>" + matchNote + "</span>" +
+              "<span><strong>" + title + "</strong><br><span class=\"muted\">" + email + "</span>" + practiceNote + matchNote + "</span>" +
               "<span style=\"display:flex;gap:8px;flex-wrap:wrap;\">" +
                 "<button type=\"button\" class=\"secondary btn-admin-song-view-lyrics\" data-submission-id=\"" + sid + "\">View lyrics</button>" +
                 "<button type=\"button\" class=\"secondary btn-admin-song-reject\" data-submission-id=\"" + sid + "\">Reject</button>" +
