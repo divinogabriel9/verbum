@@ -119,6 +119,28 @@ def _write_local_rows(rows: list[dict[str, Any]]) -> None:
     _LOCAL_PATH.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _upsert_local_fields(
+    tok: str,
+    update_payload: dict[str, Any],
+    *,
+    base_row: Optional[dict[str, Any]] = None,
+) -> None:
+    """Merge fields into the local mirror, creating a row when the share lives only in Supabase."""
+    rows = _read_local_rows()
+    found = False
+    for item in rows:
+        if str(item.get("token") or "") == tok:
+            item.update(update_payload)
+            found = True
+            break
+    if not found:
+        seed = dict(base_row or {})
+        seed["token"] = tok
+        seed.update(update_payload)
+        rows.append(seed)
+    _write_local_rows(rows)
+
+
 def _parse_expires(expires: Any) -> Optional[datetime]:
     if not expires:
         return None
@@ -203,9 +225,35 @@ def _seconds_remaining(row: dict[str, Any]) -> int:
     return max(0, int((exp - _now()).total_seconds()))
 
 
+def _as_bool(value: Any, *, default: bool = True) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    token = str(value).strip().lower()
+    if token in {"0", "false", "off", "no"}:
+        return False
+    if token in {"1", "true", "on", "yes"}:
+        return True
+    return default
+
+
+def leaflet_enabled_for_share(row: Optional[dict[str, Any]]) -> bool:
+    """Default on when the flag was never set; leaders can turn guest A4 access off."""
+    if not row:
+        return True
+    if "leaflet_enabled" not in row:
+        return True
+    return _as_bool(row.get("leaflet_enabled"), default=True)
+
+
 def _public_share_summary(row: dict[str, Any], *, include_songs: bool = True) -> dict[str, Any]:
     songs = _song_title_summaries(row)
     status = _share_status(row)
+    enabled = leaflet_enabled_for_share(row)
+    url = str(row.get("leaflet_url") or "").strip()
     payload: dict[str, Any] = {
         "ok": True,
         "token": str(row.get("token") or "").strip(),
@@ -214,7 +262,8 @@ def _public_share_summary(row: dict[str, Any], *, include_songs: bool = True) ->
         "mass_title": str(row.get("mass_title") or "").strip(),
         "parish_name": str(row.get("parish_name") or "").strip(),
         "celebrant": str(row.get("celebrant") or "").strip(),
-        "leaflet_url": str(row.get("leaflet_url") or "").strip(),
+        "leaflet_url": url if enabled else "",
+        "leaflet_enabled": enabled,
         "expires_at": row.get("expires_at"),
         "created_at": row.get("created_at"),
         "song_count": len(songs),
@@ -542,6 +591,10 @@ def _shape_public(row: dict[str, Any], *, access_granted: bool, can_edit: bool =
                     item["blocks"] = visible
                     item["lyrics"] = _lyrics_from_blocks(visible, include_disabled=False)
             public_songs.append(item)
+    enabled = leaflet_enabled_for_share(row)
+    leaflet_url = str(row.get("leaflet_url") or "").strip()
+    # Guests only receive the URL when the leader left A4 sharing on.
+    public_leaflet = leaflet_url if (enabled or can_edit) else ""
     return {
         "ok": True,
         "requires_pin": needs_pin and not access_granted,
@@ -551,7 +604,8 @@ def _shape_public(row: dict[str, Any], *, access_granted: bool, can_edit: bool =
         "mass_title": str(row.get("mass_title") or "").strip(),
         "parish_name": str(row.get("parish_name") or "").strip(),
         "celebrant": str(row.get("celebrant") or "").strip(),
-        "leaflet_url": str(row.get("leaflet_url") or "").strip(),
+        "leaflet_url": public_leaflet,
+        "leaflet_enabled": enabled,
         "expires_at": row.get("expires_at"),
         "songs": public_songs,
     }
@@ -639,6 +693,7 @@ def create_practice_share(
         "leader_pin": leader_stored,
         "expires_at": expires_at,
         "leaflet_url": (leaflet_url or "").strip()[:2000],
+        "leaflet_enabled": True,
     }
 
     if supabase_enabled():
@@ -655,6 +710,8 @@ def create_practice_share(
             drop: list[str] = []
             if "leaflet_url" in err:
                 drop.append("leaflet_url")
+            if "leaflet_enabled" in err:
+                drop.append("leaflet_enabled")
             if "leader_pin" in err:
                 drop.append("leader_pin")
             if drop and _supabase_unavailable(exc) is False:
@@ -669,6 +726,8 @@ def create_practice_share(
                         row["leader_pin"] = leader_stored
                     if "leaflet_url" in drop:
                         row["leaflet_url"] = payload.get("leaflet_url") or ""
+                    if "leaflet_enabled" in drop:
+                        row["leaflet_enabled"] = True
                     logger.warning(
                         "choir_practice_shares missing columns %s; stored locally/extra fields only",
                         ",".join(drop),
@@ -780,10 +839,18 @@ def get_practice_share_by_token(token: str) -> Optional[dict[str, Any]]:
             logger.warning("choir_practice_shares table unavailable; using local store (%s)", exc)
     if not row:
         row = _local_row_by_token(tok)
-    elif not pin_required(row.get("leader_pin")):
+    else:
         local = _local_row_by_token(tok)
-        if local and pin_required(local.get("leader_pin")):
-            row = {**row, "leader_pin": local.get("leader_pin")}
+        if local:
+            if not pin_required(row.get("leader_pin")) and pin_required(local.get("leader_pin")):
+                row = {**row, "leader_pin": local.get("leader_pin")}
+            # leaflet fields may live only on the local mirror when the DB column is missing
+            if not str(row.get("leaflet_url") or "").strip() and str(local.get("leaflet_url") or "").strip():
+                row = {**row, "leaflet_url": local.get("leaflet_url")}
+            if "leaflet_enabled" not in row and "leaflet_enabled" in local:
+                row = {**row, "leaflet_enabled": local.get("leaflet_enabled")}
+            elif "leaflet_enabled" in local and local.get("leaflet_enabled") is False:
+                row = {**row, "leaflet_enabled": False}
     if not _row_live(row):
         _cache_set_row(tok, None)
         return None
@@ -1296,6 +1363,7 @@ def update_practice_share_meta(
     mass_date: Optional[str] = None,
     mass_title: Optional[str] = None,
     leaflet_url: Optional[str] = None,
+    leaflet_enabled: Optional[bool] = None,
 ) -> dict[str, Any]:
     """Leader/creator edit of church / priest / date / title / leaflet on a practice share."""
     tok = (token or "").strip()
@@ -1312,6 +1380,8 @@ def update_practice_share_meta(
         update_payload["mass_title"] = str(mass_title or "").strip()[:240]
     if leaflet_url is not None:
         update_payload["leaflet_url"] = str(leaflet_url or "").strip()[:2000]
+    if leaflet_enabled is not None:
+        update_payload["leaflet_enabled"] = bool(leaflet_enabled)
     if mass_date is not None:
         date_str = str(mass_date or "").strip()
         if date_str:
@@ -1325,20 +1395,26 @@ def update_practice_share_meta(
     if not update_payload:
         return _shape_public(row, access_granted=True, can_edit=True)
 
+    optional_cols = ("leaflet_url", "leaflet_enabled")
     if supabase_enabled():
         try:
             _service_client().table("choir_practice_shares").update(update_payload).eq(
                 "token", tok
             ).execute()
         except Exception as exc:
-            if "leaflet_url" in str(exc) and "leaflet_url" in update_payload and _supabase_unavailable(exc) is False:
+            err = str(exc)
+            drop = [col for col in optional_cols if col in update_payload and col in err]
+            if drop and _supabase_unavailable(exc) is False:
                 try:
-                    slim = {k: v for k, v in update_payload.items() if k != "leaflet_url"}
+                    slim = {k: v for k, v in update_payload.items() if k not in drop}
                     if slim:
                         _service_client().table("choir_practice_shares").update(slim).eq(
                             "token", tok
                         ).execute()
-                    logger.warning("choir_practice_shares missing leaflet_url column; storing locally only")
+                    logger.warning(
+                        "choir_practice_shares missing columns %s; storing locally only",
+                        ",".join(drop),
+                    )
                 except Exception as inner:
                     if not _supabase_unavailable(inner):
                         raise
@@ -1347,26 +1423,18 @@ def update_practice_share_meta(
                 raise
             else:
                 logger.warning("choir_practice_shares meta update failed; using local (%s)", exc)
-            rows = _read_local_rows()
-            for item in rows:
-                if str(item.get("token") or "") == tok:
-                    item.update(update_payload)
-            _write_local_rows(rows)
+            _upsert_local_fields(tok, update_payload, base_row=row)
         else:
-            rows = _read_local_rows()
-            for item in rows:
-                if str(item.get("token") or "") == tok:
-                    item.update(update_payload)
-            _write_local_rows(rows)
+            _upsert_local_fields(tok, update_payload, base_row=row)
     else:
-        rows = _read_local_rows()
-        for item in rows:
-            if str(item.get("token") or "") == tok:
-                item.update(update_payload)
-        _write_local_rows(rows)
+        _upsert_local_fields(tok, update_payload, base_row=row)
 
     invalidate_practice_cache(tok)
     fresh = get_practice_share_by_token(tok) or {**row, **update_payload}
+    if "leaflet_url" in update_payload and not str(fresh.get("leaflet_url") or "").strip():
+        fresh = {**fresh, "leaflet_url": update_payload["leaflet_url"]}
+    if "leaflet_enabled" in update_payload:
+        fresh = {**fresh, "leaflet_enabled": update_payload["leaflet_enabled"]}
     return _shape_public(fresh, access_granted=True, can_edit=True)
 
 

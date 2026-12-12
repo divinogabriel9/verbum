@@ -3420,7 +3420,7 @@
         "flow-penitential-choice", "flow-penitential-language", "flow-kyrie-choice", "flow-kyrie-tagalog-slide", "flow-gloria-choice",
         "flow-creed-choice", "flow-creed-language", "flow-sanctus-language", "flow-our-father-choice", "flow-lamb-choice",
         "flow-mass-language",
-        "flow-psalm-refrain", "flow-psalm-custom", "flow-gospel-sentence", "flow-gospel-custom",
+        "flow-psalm-refrain", "flow-psalm-custom", "flow-psalm-custom-ref", "flow-gospel-sentence", "flow-gospel-custom",
         "flow-collection-date", "flow-collection-amount", "flow-collection-currency",
         "flow-slide-mass-collection", "flow-slide-food-sponsor",
         "flow-slide-sponsorship-contact", "flow-slide-merienda-location",
@@ -3842,6 +3842,7 @@
       const savedSongs = draft.selectedLyricsSongs ? Object.assign({}, draft.selectedLyricsSongs) : null;
       const savedSlots = Array.isArray(draft.lyricSongSlots) ? JSON.parse(JSON.stringify(draft.lyricSongSlots)) : null;
       const savedPsalmCustom = f["flow-psalm-custom"] || "";
+      const savedPsalmCustomRef = f["flow-psalm-custom-ref"] || "";
       const savedGospelCustom = f["flow-gospel-custom"] || "";
       const savedPsalmRefrain = f["flow-psalm-refrain"];
       const savedGospelSentence = f["flow-gospel-sentence"];
@@ -3852,7 +3853,7 @@
       if (typeof setCelebrantPickerValue === "function") setCelebrantPickerValue(f.celebrant || "");
       else if ($("celebrant")) $("celebrant").value = f.celebrant || "";
       massBuilderDraftFieldIds().forEach((id) => {
-        if (id === "mass-date" || id === "flow-mass-language" || id === "flow-psalm-custom" || id === "flow-gospel-custom" ||
+        if (id === "mass-date" || id === "flow-mass-language" || id === "flow-psalm-custom" || id === "flow-psalm-custom-ref" || id === "flow-gospel-custom" ||
             id === "flow-psalm-refrain" || id === "flow-gospel-sentence") return;
         if (Object.prototype.hasOwnProperty.call(f, id)) setMassBuilderFieldValue(id, f[id]);
       });
@@ -3932,6 +3933,7 @@
       if (savedSlots) lyricSongSlots = JSON.parse(JSON.stringify(savedSlots));
       if (savedPsalmCustom) setMassBuilderFieldValue("flow-psalm-custom", savedPsalmCustom);
       else if (savedPsalmRefrain !== "" && savedPsalmRefrain != null) setMassBuilderFieldValue("flow-psalm-refrain", savedPsalmRefrain);
+      if (savedPsalmCustomRef) setMassBuilderFieldValue("flow-psalm-custom-ref", savedPsalmCustomRef);
       if (savedGospelCustom) setMassBuilderFieldValue("flow-gospel-custom", savedGospelCustom);
       else if (savedGospelSentence !== "" && savedGospelSentence != null) setMassBuilderFieldValue("flow-gospel-sentence", savedGospelSentence);
       // Migrate only ancient sticky drafts that never stored an explicit plan.

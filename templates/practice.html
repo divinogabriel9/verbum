@@ -19,7 +19,7 @@
       try {
         var key = "lf-practice-theme";
         var saved = localStorage.getItem(key);
-        var theme = (saved === "dark" || saved === "paper" || saved === "light")
+        var theme = (saved === "dark" || saved === "paper" || saved === "paper-dark" || saved === "light")
           ? saved
           : ((window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light");
         document.documentElement.setAttribute("data-theme", theme);
@@ -103,161 +103,178 @@
       --line-highlight-chorus: transparent;
       --theme-color: #8f3d2c;
       --paper-rule: 28px;
-      --paper-gutter: 2.75rem; /* red margin line sits here */
+      --paper-gutter: 2.75rem;
       --paper-text-inset: calc(var(--paper-gutter) + 0.45rem);
       --lyrics-size: 1.05rem;
       --lyrics-leading: var(--paper-rule);
+      --paper-page: #f3e6c8;
+      --paper-chrome: color-mix(in srgb, #fff8e8 72%, transparent);
+      --paper-margin-color: rgba(176, 64, 48, 0.34);
+      --paper-rule-color: rgba(90, 130, 170, 0.36);
       --paper-highlight: rgba(255, 221, 72, 0.48);
       --paper-highlight-chorus: rgba(255, 176, 64, 0.42);
       --paper-highlight-man: rgba(120, 210, 220, 0.42);
       --paper-highlight-woman: rgba(235, 150, 200, 0.42);
     }
-    html[data-theme="paper"] body {
-      background-color: #f3e6c8;
+    html[data-theme="paper-dark"] {
+      color-scheme: dark;
+      --bg: #171410;
+      --bg-deep: #100e0b;
+      --ink: #efe6d4;
+      --muted: #a89880;
+      --accent: #e0a090;
+      --card: #1f1b16;
+      --line: #3a3228;
+      --surface-soft: #1a1612;
+      --surface-disabled: #14110e;
+      --toast-bg: #efe6d4;
+      --toast-ink: #171410;
+      --voice-man: #7dd3d8;
+      --voice-woman: #f0a8d0;
+      --voice-man-bg: transparent;
+      --voice-woman-bg: transparent;
+      --lyric-cue: #9ecfe0;
+      --line-highlight: transparent;
+      --line-highlight-chorus: transparent;
+      --theme-color: #1f1b16;
+      --paper-rule: 28px;
+      --paper-gutter: 2.75rem;
+      --paper-text-inset: calc(var(--paper-gutter) + 0.45rem);
+      --lyrics-size: 1.05rem;
+      --lyrics-leading: var(--paper-rule);
+      --paper-page: #171410;
+      --paper-chrome: color-mix(in srgb, #1f1b16 78%, transparent);
+      --paper-margin-color: rgba(220, 110, 90, 0.45);
+      --paper-rule-color: rgba(140, 170, 200, 0.28);
+      --paper-highlight: rgba(255, 210, 70, 0.38);
+      --paper-highlight-chorus: rgba(255, 160, 70, 0.36);
+      --paper-highlight-man: rgba(100, 200, 210, 0.36);
+      --paper-highlight-woman: rgba(230, 140, 190, 0.36);
+    }
+    html[data-theme^="paper"] body {
+      background-color: var(--paper-page);
       background-image: none;
     }
-    html[data-theme="paper"] .practice-top,
-    html[data-theme="paper"] .practice-tabs {
-      background: color-mix(in srgb, #fff8e8 72%, transparent);
+    html[data-theme^="paper"] .practice-top,
+    html[data-theme^="paper"] .practice-tabs {
+      background: var(--paper-chrome);
       backdrop-filter: blur(2px);
     }
-    html[data-theme="paper"] .practice-scroll {
+    html[data-theme^="paper"] .practice-scroll {
       background: transparent;
     }
-    html[data-theme="paper"] .practice-lyrics {
+    html[data-theme^="paper"] .practice-lyrics {
       gap: var(--paper-rule);
       margin-left: 0;
       padding: 0;
-      /* Ruled paper + margin line immediately before lyric text. */
       background-image:
         linear-gradient(
           90deg,
           transparent 0,
           transparent calc(var(--paper-gutter) - 2px),
-          rgba(176, 64, 48, 0.34) calc(var(--paper-gutter) - 2px),
-          rgba(176, 64, 48, 0.34) var(--paper-gutter),
+          var(--paper-margin-color) calc(var(--paper-gutter) - 2px),
+          var(--paper-margin-color) var(--paper-gutter),
           transparent var(--paper-gutter)
         ),
         repeating-linear-gradient(
           to bottom,
           transparent 0,
           transparent calc(var(--paper-rule) - 1px),
-          rgba(90, 130, 170, 0.36) calc(var(--paper-rule) - 1px),
-          rgba(90, 130, 170, 0.36) var(--paper-rule)
+          var(--paper-rule-color) calc(var(--paper-rule) - 1px),
+          var(--paper-rule-color) var(--paper-rule)
         );
       background-attachment: local;
     }
-    html[data-theme="paper"] .practice-voice-legend {
+    html[data-theme^="paper"] .practice-voice-legend {
       min-height: var(--paper-rule);
       margin: 0 0 var(--paper-rule);
       align-items: flex-end;
       padding: 0 var(--paper-text-inset) 2px;
       box-sizing: border-box;
     }
-    html[data-theme="paper"] .practice-lyric-block {
+    html[data-theme^="paper"] .practice-lyric-block {
       background: transparent;
       border: 0;
       padding: 0;
       border-radius: 0;
     }
-    html[data-theme="paper"] .practice-lyric-block--edit {
+    html[data-theme^="paper"] .practice-lyric-block--edit {
       background: transparent;
       border: 0;
       padding: 0;
       box-shadow: none;
     }
-    html[data-theme="paper"] .practice-lyric-block__label {
+    html[data-theme^="paper"] .practice-lyric-block__label {
       min-height: var(--paper-rule);
       margin: 0;
       padding: 0 0.55em 0 var(--paper-text-inset);
       line-height: var(--paper-rule);
       box-sizing: border-box;
     }
-    html[data-theme="paper"] .practice-lyric-block__toolbar {
+    html[data-theme^="paper"] .practice-lyric-block__toolbar {
       min-height: var(--paper-rule);
       margin: 0 0 var(--paper-rule);
       padding: 0 4px 0 var(--paper-text-inset);
       align-items: center;
     }
-    html[data-theme="paper"] .practice-lyric-lines {
+    html[data-theme^="paper"] .practice-lyric-lines {
       border-radius: 0;
       overflow: visible;
       box-shadow: none;
       background: transparent;
     }
-    html[data-theme="paper"] .practice-lyric-line {
+    html[data-theme^="paper"] .practice-lyric-line {
       min-height: var(--paper-rule);
       padding: 0 0.55em 0 var(--paper-text-inset);
       line-height: var(--paper-rule);
       display: block;
       box-sizing: border-box;
       background: transparent;
-      /* Marker stroke sits under the glyphs; rule sits under the baseline. */
-      background-image: linear-gradient(
-        to bottom,
-        transparent 0.35em,
-        var(--paper-highlight) 0.35em,
-        var(--paper-highlight) calc(var(--paper-rule) - 0.35em),
-        transparent calc(var(--paper-rule) - 0.35em)
-      );
-      background-repeat: repeat-y;
-      background-size: 100% var(--paper-rule);
-      box-decoration-break: clone;
-      -webkit-box-decoration-break: clone;
+      background-image: none;
     }
-    html[data-theme="paper"] .practice-lyric-line--blank {
+    html[data-theme^="paper"] .practice-lyric-line--blank {
       min-height: var(--paper-rule);
-      padding: 0;
+      padding: 0 0 0 var(--paper-text-inset);
       background: transparent;
       background-image: none;
     }
-    html[data-theme="paper"] .practice-lyric-block--chorus .practice-lyric-line:not(.practice-lyric-line--man):not(.practice-lyric-line--woman):not(.practice-lyric-line--blank),
-    html[data-theme="paper"] .practice-lyric-block--refrain .practice-lyric-line:not(.practice-lyric-line--man):not(.practice-lyric-line--woman):not(.practice-lyric-line--blank) {
-      background-image: linear-gradient(
-        to bottom,
-        transparent 0.35em,
-        var(--paper-highlight-chorus) 0.35em,
-        var(--paper-highlight-chorus) calc(var(--paper-rule) - 0.35em),
-        transparent calc(var(--paper-rule) - 0.35em)
-      );
-      background-repeat: repeat-y;
-      background-size: 100% var(--paper-rule);
+    /* Highlighter tracks glyph width (wraps with each line fragment). */
+    html[data-theme^="paper"] .practice-lyric-mark {
+      display: inline;
+      padding: 0.12em 0.2em 0.06em;
+      border-radius: 0.1em;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+      background-color: var(--paper-highlight);
+      box-shadow: 0 0.02em 0 color-mix(in srgb, var(--paper-highlight) 70%, transparent);
     }
-    html[data-theme="paper"] .practice-lyric-line--man {
-      background-image: linear-gradient(
-        to bottom,
-        transparent 0.35em,
-        var(--paper-highlight-man) 0.35em,
-        var(--paper-highlight-man) calc(var(--paper-rule) - 0.35em),
-        transparent calc(var(--paper-rule) - 0.35em)
-      );
-      background-repeat: repeat-y;
-      background-size: 100% var(--paper-rule);
+    html[data-theme^="paper"] .practice-lyric-block--chorus .practice-lyric-mark,
+    html[data-theme^="paper"] .practice-lyric-block--refrain .practice-lyric-mark {
+      background-color: var(--paper-highlight-chorus);
     }
-    html[data-theme="paper"] .practice-lyric-line--woman {
-      background-image: linear-gradient(
-        to bottom,
-        transparent 0.35em,
-        var(--paper-highlight-woman) 0.35em,
-        var(--paper-highlight-woman) calc(var(--paper-rule) - 0.35em),
-        transparent calc(var(--paper-rule) - 0.35em)
-      );
-      background-repeat: repeat-y;
-      background-size: 100% var(--paper-rule);
+    html[data-theme^="paper"] .practice-lyric-line--man .practice-lyric-mark {
+      background-color: var(--paper-highlight-man);
     }
-    html[data-theme="paper"] .practice-line-row {
+    html[data-theme^="paper"] .practice-lyric-line--woman .practice-lyric-mark {
+      background-color: var(--paper-highlight-woman);
+    }
+    html[data-theme^="paper"] .practice-line-row {
       min-height: var(--paper-rule);
       margin: 0;
       padding-left: var(--paper-text-inset);
       align-items: flex-end;
       box-sizing: border-box;
     }
-    html[data-theme="paper"] .practice-line-input {
+    html[data-theme^="paper"] .practice-line-input {
       min-height: var(--paper-rule);
       border: 0;
-      border-radius: 0;
-      padding: 0 0.55em;
+      border-radius: 0.12em;
+      padding: 0 0.35em;
       line-height: var(--paper-rule);
+      width: auto;
+      min-width: 3ch;
+      max-width: 100%;
+      field-sizing: content;
       background-color: transparent;
       background-image: linear-gradient(
         to bottom,
@@ -266,12 +283,12 @@
         var(--paper-highlight) calc(var(--paper-rule) - 0.35em),
         transparent calc(var(--paper-rule) - 0.35em)
       );
-      background-repeat: repeat-y;
-      background-size: 100% var(--paper-rule);
+      background-repeat: no-repeat;
+      background-size: 100% 100%;
       box-shadow: none;
     }
-    html[data-theme="paper"] .practice-lyric-block--chorus .practice-line-input:not(.is-man):not(.is-woman),
-    html[data-theme="paper"] .practice-lyric-block--refrain .practice-line-input:not(.is-man):not(.is-woman) {
+    html[data-theme^="paper"] .practice-lyric-block--chorus .practice-line-input:not(.is-man):not(.is-woman),
+    html[data-theme^="paper"] .practice-lyric-block--refrain .practice-line-input:not(.is-man):not(.is-woman) {
       background-image: linear-gradient(
         to bottom,
         transparent 0.35em,
@@ -283,7 +300,7 @@
       background-size: 100% var(--paper-rule);
       border-color: transparent;
     }
-    html[data-theme="paper"] .practice-line-input.is-man {
+    html[data-theme^="paper"] .practice-line-input.is-man {
       background-image: linear-gradient(
         to bottom,
         transparent 0.35em,
@@ -294,7 +311,7 @@
       background-repeat: repeat-y;
       background-size: 100% var(--paper-rule);
     }
-    html[data-theme="paper"] .practice-line-input.is-woman {
+    html[data-theme^="paper"] .practice-line-input.is-woman {
       background-image: linear-gradient(
         to bottom,
         transparent 0.35em,
@@ -305,7 +322,7 @@
       background-repeat: repeat-y;
       background-size: 100% var(--paper-rule);
     }
-    html[data-theme="paper"] .practice-add-verse {
+    html[data-theme^="paper"] .practice-add-verse {
       min-height: var(--paper-rule);
       margin: 0;
       margin-left: var(--paper-gutter);
@@ -483,28 +500,21 @@
     .practice-add-verse {
       margin: 6px 0;
     }
-    .practice-leaflet-link {
+    a.practice-leaflet-link.is-disabled {
+      opacity: 0.45;
+      pointer-events: none;
+      cursor: default;
+    }
+    a.practice-leaflet-link {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      margin-top: 8px;
-      min-height: 36px;
-      padding: 0 12px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: var(--card);
-      color: var(--ink);
-      font: inherit;
-      font-size: 0.8rem;
-      font-weight: 650;
+      justify-content: center;
       text-decoration: none;
-      cursor: pointer;
+      box-sizing: border-box;
+      color: inherit;
     }
-    .practice-leaflet-link[hidden] { display: none; }
-    .practice-leaflet-link:hover {
-      border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-      background: color-mix(in srgb, var(--accent) 6%, var(--card));
-    }
+    a.practice-leaflet-link[hidden] { display: none !important; }
+    a.practice-leaflet-link.is-disabled[hidden] { display: none !important; }
     .practice-add-verse {
       margin-top: 4px;
       width: 100%;
@@ -731,14 +741,77 @@
     }
     .practice-top__meta {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: 10px;
       margin-top: 6px;
+      flex-wrap: wrap;
     }
     .practice-top__meta #practice-sub {
       flex: 1 1 auto;
       min-width: 0;
+      margin: 0;
+    }
+    .practice-top__meta-actions {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .practice-top__meta-actions .practice-leaflet-link {
+      flex: 0 0 auto;
+    }
+    .practice-leaflet-switch {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      cursor: pointer;
+      user-select: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+    }
+    .practice-leaflet-switch[hidden] { display: none !important; }
+    .practice-leaflet-switch__track {
+      position: relative;
+      width: 34px;
+      height: 20px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--muted) 28%, var(--line));
+      border: 1px solid var(--line);
+      transition: background-color 160ms ease;
+      flex: 0 0 auto;
+    }
+    .practice-leaflet-switch__track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--card);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+      transition: transform 160ms ease;
+    }
+    .practice-leaflet-switch.is-on .practice-leaflet-switch__track {
+      background: color-mix(in srgb, var(--accent, #2f6fed) 78%, #1a1a1a);
+      border-color: transparent;
+    }
+    .practice-leaflet-switch.is-on .practice-leaflet-switch__track::after {
+      transform: translateX(14px);
+    }
+    .practice-leaflet-switch input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
     }
     .practice-presence {
       flex: 0 0 auto;
@@ -1644,6 +1717,7 @@
       <option value="light">Light</option>
       <option value="dark">Dark</option>
       <option value="paper">Paper</option>
+      <option value="paper-dark">Dark paper</option>
     </select>
   </label>
   <div class="practice-frame">
@@ -1659,6 +1733,7 @@
               <option value="light">Light</option>
               <option value="dark">Dark</option>
               <option value="paper">Paper</option>
+              <option value="paper-dark">Dark paper</option>
             </select>
           </label>
           <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-send-member" hidden>Send to Mass</button>
@@ -1669,9 +1744,17 @@
       </div>
       <div class="practice-top__meta">
       <p id="practice-sub"></p>
-        <div class="practice-presence" id="practice-presence" hidden aria-live="polite">
-          <span class="practice-presence__dot" aria-hidden="true"></span>
-          <span id="practice-presence-label">1 online</span>
+        <div class="practice-top__meta-actions">
+          <label class="practice-leaflet-switch" id="practice-leaflet-switch" hidden title="Show A4 leaflet to choir">
+            <span>A4</span>
+            <span class="practice-leaflet-switch__track" aria-hidden="true"></span>
+            <input type="checkbox" id="practice-leaflet-enabled" />
+          </label>
+          <a class="practice-top__action practice-top__action--secondary practice-leaflet-link" id="practice-leaflet-link" href="#" target="_blank" rel="noopener noreferrer" hidden aria-disabled="true">View A4 leaflet</a>
+          <div class="practice-presence" id="practice-presence" hidden aria-live="polite">
+            <span class="practice-presence__dot" aria-hidden="true"></span>
+            <span id="practice-presence-label">1 online</span>
+          </div>
         </div>
       </div>
       <div class="practice-meta-edit" id="practice-meta-edit" hidden>
@@ -1692,7 +1775,6 @@
           <input type="date" id="practice-meta-date" />
         </div>
       </div>
-      <a class="practice-leaflet-link" id="practice-leaflet-link" href="#" target="_blank" rel="noopener noreferrer" hidden>View Mass leaflet (A4)</a>
     </header>
 
     <div class="practice-member-overlay" id="practice-member-overlay" hidden>
@@ -1838,6 +1920,8 @@
       const libraryConfirmCopy = document.getElementById("practice-library-confirm-copy");
       const leaderModeBtn = document.getElementById("practice-leader-mode");
       const leafletLink = document.getElementById("practice-leaflet-link");
+      const leafletSwitch = document.getElementById("practice-leaflet-switch");
+      const leafletEnabledInput = document.getElementById("practice-leaflet-enabled");
       const sendMemberBtn = document.getElementById("practice-send-member");
       const memberOverlay = document.getElementById("practice-member-overlay");
       const memberList = document.getElementById("practice-member-list");
@@ -2242,7 +2326,7 @@
 
       function currentTheme() {
         const t = document.documentElement.getAttribute("data-theme") || "light";
-        return (t === "dark" || t === "paper" || t === "light") ? t : "light";
+        return (t === "dark" || t === "paper" || t === "paper-dark" || t === "light") ? t : "light";
       }
 
       function syncThemeToggleUi() {
@@ -2253,13 +2337,13 @@
         const meta = document.getElementById("practice-theme-color");
         if (meta) {
           const styles = getComputedStyle(document.documentElement);
-          const fallback = theme === "dark" ? "#1a2229" : (theme === "paper" ? "#8f3d2c" : "#a10f0d");
+          const fallback = theme === "dark" || theme === "paper-dark" ? "#1f1b16" : (theme === "paper" ? "#8f3d2c" : "#a10f0d");
           meta.setAttribute("content", (styles.getPropertyValue("--theme-color") || "").trim() || fallback);
         }
       }
 
       function setTheme(theme) {
-        const next = (theme === "dark" || theme === "paper") ? theme : "light";
+        const next = (theme === "dark" || theme === "paper" || theme === "paper-dark") ? theme : "light";
         document.documentElement.setAttribute("data-theme", next);
         try { localStorage.setItem(THEME_KEY, next); } catch (_e) { /* ignore */ }
         syncThemeToggleUi();
@@ -2402,16 +2486,179 @@
         if (!state.isLeader && presence) presence.hidden = true;
       }
 
+      function recalledLeafletUrl(massDate) {
+        const date = String(massDate || "").trim();
+        if (!date) return "";
+        try {
+          return String(localStorage.getItem("lf-practice-leaflet:" + date) || "").trim();
+        } catch (_e) {
+          return "";
+        }
+      }
+
+      function resolveLeafletUrl() {
+        const fromMeta = String((state.meta && state.meta.leaflet_url) || "").trim();
+        if (fromMeta) return fromMeta;
+        // Guests must not unlock a hidden leaflet from this browser's local recall.
+        if (!state.isLeader && !leafletSharingOn()) return "";
+        return recalledLeafletUrl(state.meta && state.meta.mass_date);
+      }
+
+      function leafletSharingOn() {
+        if (!state.meta || state.meta.leaflet_enabled == null) return true;
+        return !!state.meta.leaflet_enabled;
+      }
+
+      function practiceLeafletHref() {
+        // Share-scoped public proxy — /api/files/media/* requires Bearer and fails in a new tab.
+        if (!resolveLeafletUrl()) return "";
+        let href = "/api/practice/" + encodeURIComponent(token) + "/leaflet";
+        // When sharing is off, only the leader can open (lead token on the query).
+        if (!leafletSharingOn() && leadToken) {
+          href += "?lead=" + encodeURIComponent(leadToken);
+        }
+        return href;
+      }
+
       function syncLeafletLink() {
         if (!leafletLink) return;
-        const url = String((state.meta && state.meta.leaflet_url) || "").trim();
-        if (!url) {
+        // Always show once practice chrome is up so the control is discoverable.
+        const chromeReady = !!(top && !top.hidden);
+        if (!chromeReady) {
           leafletLink.hidden = true;
-          leafletLink.removeAttribute("href");
+          if (leafletSwitch) leafletSwitch.hidden = true;
           return;
         }
-        leafletLink.href = url;
+        const url = resolveLeafletUrl();
+        const sharingOn = leafletSharingOn();
+        const isLeader = !!state.isLeader;
+        if (leafletSwitch) {
+          // Leader-only A4 on/off when a leaflet exists (attached or recalled on this device).
+          leafletSwitch.hidden = !(isLeader && !!url);
+          leafletSwitch.classList.toggle("is-on", sharingOn);
+          if (leafletEnabledInput) {
+            leafletEnabledInput.checked = sharingOn;
+            leafletEnabledInput.disabled = !leadToken;
+          }
+          leafletSwitch.title = sharingOn
+            ? "A4 leaflet visible to choir — tap to hide"
+            : "A4 leaflet hidden from choir — tap to show";
+        }
+        // Guests only see the link when sharing is on; leaders always see it when a URL exists.
+        const showLink = !!url && (isLeader || sharingOn);
+        if (!showLink) {
+          leafletLink.hidden = true;
+          return;
+        }
         leafletLink.hidden = false;
+        if (!url) {
+          leafletLink.href = "#";
+          leafletLink.classList.add("is-disabled");
+          leafletLink.setAttribute("aria-disabled", "true");
+          leafletLink.title = "Generate an Offline leaflet in Mass Builder for this Mass date, then reopen this link.";
+          return;
+        }
+        if (state.meta && !String(state.meta.leaflet_url || "").trim()) {
+          state.meta.leaflet_url = url;
+        }
+        leafletLink.href = practiceLeafletHref() || url;
+        leafletLink.classList.remove("is-disabled");
+        leafletLink.setAttribute("aria-disabled", "false");
+        leafletLink.title = sharingOn || !isLeader
+          ? "Open A4 Mass leaflet"
+          : "Open A4 leaflet (hidden from choir)";
+      }
+
+      var leafletToggleInFlight = false;
+      async function setLeafletSharingEnabled(on) {
+        if (!state.isLeader || !leadToken || leafletToggleInFlight) return;
+        leafletToggleInFlight = true;
+        const next = !!on;
+        const prev = leafletSharingOn();
+        if (state.meta) state.meta.leaflet_enabled = next;
+        syncLeafletLink();
+        try {
+          const res = await fetch("/api/practice/" + encodeURIComponent(token) + "/lyrics", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: practiceFetchHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ lead_token: leadToken, songs: [], leaflet_enabled: next }),
+          });
+          if (!res.ok) {
+            if (state.meta) state.meta.leaflet_enabled = prev;
+            syncLeafletLink();
+            showSyncToast("Could not update A4 sharing");
+          }
+        } catch (_err) {
+          if (state.meta) state.meta.leaflet_enabled = prev;
+          syncLeafletLink();
+        } finally {
+          leafletToggleInFlight = false;
+        }
+      }
+      if (leafletEnabledInput) {
+        leafletEnabledInput.addEventListener("change", function () {
+          void setLeafletSharingEnabled(!!leafletEnabledInput.checked);
+        });
+      }
+
+      var leafletPersistInFlight = false;
+      async function persistRecalledLeafletIfNeeded(serverLeafletUrl) {
+        const date = String((state.meta && state.meta.mass_date) || "").trim();
+        const recalled = recalledLeafletUrl(date);
+        if (!date || !recalled || leafletPersistInFlight) return;
+        // API rewrites attached leaflets to /api/practice/{token}/leaflet — any value means already stored.
+        if (String(serverLeafletUrl || "").trim()) return;
+        if (!leadToken) return;
+        leafletPersistInFlight = true;
+        try {
+          const res = await fetch("/api/practice/" + encodeURIComponent(token) + "/lyrics", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: practiceFetchHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ lead_token: leadToken, songs: [], leaflet_url: recalled }),
+          });
+          if (res.ok) {
+            if (state.meta) state.meta.leaflet_url = "/api/practice/" + encodeURIComponent(token) + "/leaflet";
+            syncLeafletLink();
+          }
+        } catch (_err) {
+          /* optional persistence */
+        } finally {
+          leafletPersistInFlight = false;
+        }
+      }
+
+      async function openPracticeLeaflet(ev) {
+        if (ev) ev.preventDefault();
+        if (!leafletLink || leafletLink.classList.contains("is-disabled")) return;
+        const proxy = practiceLeafletHref();
+        const raw = resolveLeafletUrl();
+        const tryUrls = [];
+        if (proxy) tryUrls.push(proxy);
+        if (raw && raw !== proxy) tryUrls.push(raw);
+        for (let i = 0; i < tryUrls.length; i += 1) {
+          try {
+            const res = await fetch(tryUrls[i], {
+              credentials: "same-origin",
+              headers: practiceFetchHeaders(),
+            });
+            if (!res.ok) continue;
+            const blob = await res.blob();
+            const objUrl = URL.createObjectURL(blob);
+            window.open(objUrl, "_blank", "noopener,noreferrer");
+            setTimeout(function () { try { URL.revokeObjectURL(objUrl); } catch (_e) { /* ignore */ } }, 120000);
+            return;
+          } catch (_err) {
+            /* try next */
+          }
+        }
+        if (proxy) window.open(proxy, "_blank", "noopener,noreferrer");
+      }
+      if (leafletLink) {
+        leafletLink.addEventListener("click", function (ev) {
+          void openPracticeLeaflet(ev);
+        });
       }
 
       function stopSeatHeartbeat() {
@@ -2944,7 +3191,9 @@
             const cls = voice
               ? (" practice-lyric-line--" + voice)
               : (blank ? " practice-lyric-line--blank" : "");
-            return '<li class="practice-lyric-line' + cls + '">' + (blank ? "&nbsp;" : colorLyricCues(text)) + '</li>';
+            return '<li class="practice-lyric-line' + cls + '">' +
+              (blank ? "&nbsp;" : ('<span class="practice-lyric-mark">' + colorLyricCues(text) + "</span>")) +
+            '</li>';
           }).join("") +
           '</ul>'
         );
@@ -3115,12 +3364,20 @@
         if (!el) return;
         el.style.height = "auto";
         var minH = 36;
-        if (document.documentElement.getAttribute("data-theme") === "paper") {
+        if ((document.documentElement.getAttribute("data-theme") || "").indexOf("paper") === 0) {
           minH = 28;
           var h = Math.max(minH, el.scrollHeight);
           el.style.height = (Math.ceil(h / 28) * 28) + "px";
+          // Shrink highlight to text length when field-sizing is unavailable.
+          el.style.width = "auto";
+          var w = Math.max(48, Math.ceil(el.scrollWidth || 0) + 4);
+          var row = el.closest(".practice-line-row");
+          var maxW = row ? Math.floor(row.clientWidth * 0.92) : 0;
+          if (maxW > 0) w = Math.min(w, maxW);
+          el.style.width = w + "px";
           return;
         }
+        el.style.width = "";
         el.style.height = Math.max(minH, el.scrollHeight) + "px";
       }
 
@@ -3332,6 +3589,7 @@
           mass_date: data.mass_date || "",
           celebrant: data.celebrant || "",
           leaflet_url: data.leaflet_url || "",
+          leaflet_enabled: data.leaflet_enabled == null ? true : !!data.leaflet_enabled,
         };
         if (opts.resetDirty) setDirty(false);
         if (opts.exitEditing) state.editing = false;
@@ -3351,6 +3609,8 @@
           if (leadAction) leadAction.hidden = true;
         if (libraryAction) libraryAction.hidden = true;
           if (leaderModeBtn) leaderModeBtn.hidden = true;
+          if (leafletLink) leafletLink.hidden = true;
+          if (leafletSwitch) leafletSwitch.hidden = true;
                     setPracticeChromeReady(false);
           root.innerHTML = '<p class="practice-status error">No songs in this practice link.</p>';
           return;
@@ -3372,7 +3632,9 @@
           footnote.hidden = false;
           footnote.textContent = "Live practice lyrics · updates when your leader saves";
         }
+        const serverLeaflet = String((data && data.leaflet_url) || "").trim();
         syncLeafletLink();
+        void persistRecalledLeafletIfNeeded(serverLeaflet);
         syncLeadChrome();
         if (state.isLeader) startSeatHeartbeat();
         else stopSeatHeartbeat();
@@ -4014,6 +4276,7 @@
           showSyncToast("Synced to choir");
           renderCurrentSong();
           syncLeadChrome();
+          syncLeafletLink();
           return true;
         } catch (err) {
           setDirty(true);
@@ -4048,6 +4311,13 @@
           const data = await res.json().catch(function () { return {}; });
           if (data.requires_pin) return;
           syncPracticePresence(data.active_now);
+          const nextLeaflet = String(data.leaflet_url || "").trim()
+            || recalledLeafletUrl(data.mass_date || (state.meta && state.meta.mass_date));
+          const nextEnabled = data.leaflet_enabled == null ? true : !!data.leaflet_enabled;
+          if (!state.meta) state.meta = {};
+          state.meta.leaflet_url = nextLeaflet;
+          state.meta.leaflet_enabled = nextEnabled;
+          syncLeafletLink();
           const nextRev = String(data.revision || "");
           if (!nextRev || nextRev === state.revision) return;
           const keepIndex = state.index;
@@ -4057,6 +4327,7 @@
           state.index = Math.min(keepIndex, Math.max(0, state.songs.length - 1));
           renderCurrentSong();
           syncLeadChrome();
+          syncLeafletLink();
           if (!state.isLeader || !state.editing) showSyncToast("Lyrics updated");
         } catch (_err) {
           /* ignore transient poll errors */

@@ -11,6 +11,7 @@ SECTION_LABEL = 80
 SECTION_KEY = 40
 GOSPEL_QUOTE = 2000
 PSALM_REFRAIN = 500
+PSALM_REFERENCE = 160
 PSALM_FULL = 12000
 LYRICS_FULL = 50000
 LYRIC_BLOCK = 4000
@@ -53,6 +54,7 @@ def public_limits() -> dict[str, int]:
         "section_key": SECTION_KEY,
         "gospel_quote": GOSPEL_QUOTE,
         "psalm_refrain": PSALM_REFRAIN,
+        "psalm_reference": PSALM_REFERENCE,
         "psalm_full": PSALM_FULL,
         "lyrics_full": LYRICS_FULL,
         "lyric_block": LYRIC_BLOCK,

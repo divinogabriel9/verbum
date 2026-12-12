@@ -113,6 +113,7 @@ from services.choir_practice_shares import (
     create_practice_share,
     fetch_practice_share,
     get_practice_share_by_token,
+    leaflet_enabled_for_share,
     list_recent_practice_shares,
     practice_catalog_index,
     attach_practice_leaflet,
@@ -1754,6 +1755,11 @@ class GenerateBody(BaseModel):
         max_length=L.PSALM_REFRAIN,
         description="Manual responsorial-psalm refrain; used when psalm_text_override is empty.",
     )
+    psalm_reference_override: Optional[str] = Field(
+        None,
+        max_length=L.PSALM_REFERENCE,
+        description="Optional Bible citation for a custom psalm (e.g. Ps 23:1-3).",
+    )
     gospel_quote_override: Optional[str] = Field(
         None,
         max_length=L.GOSPEL_QUOTE,
@@ -2189,6 +2195,7 @@ class PracticeLyricsUpdateBody(BaseModel):
     mass_date: Optional[str] = Field(None, max_length=32)
     mass_title: Optional[str] = Field(None, max_length=240)
     leaflet_url: Optional[str] = Field(None, max_length=2000)
+    leaflet_enabled: Optional[bool] = None
 
 
 class PracticeAttachLeafletBody(BaseModel):
@@ -4952,7 +4959,74 @@ def api_practice_share(
         payload["active_now"] = int(count_practice_active_now(tok))
     except Exception:
         payload["active_now"] = 0
+    # Public proxy so choir guests can open the A4 leaflet without a Bearer session.
+    if str(payload.get("leaflet_url") or "").strip():
+        payload["leaflet_url"] = f"/api/practice/{tok}/leaflet"
     return JSONResponse(payload, headers=practice_no_store_headers())
+
+
+def _resolve_practice_leaflet_path(row: dict[str, Any]) -> Path:
+    """Map a share's stored leaflet_url to a file under outputs/."""
+    from urllib.parse import unquote, urlparse
+
+    raw = str(row.get("leaflet_url") or "").strip()
+    if not raw:
+        raise HTTPException(status_code=404, detail="No leaflet attached to this practice share.")
+    path = unquote(urlparse(raw).path or "")
+    name = ""
+    marker = "/api/files/media/"
+    if marker in path:
+        name = path.split(marker, 1)[1].strip("/")
+    elif path.rstrip("/").endswith("/leaflet"):
+        raise HTTPException(status_code=404, detail="No leaflet attached to this practice share.")
+    else:
+        name = Path(path).name
+    name = Path(str(name or "").strip()).name
+    if not name or not name.lower().endswith(".pdf"):
+        raise HTTPException(status_code=404, detail="Leaflet file not found.")
+    try:
+        return resolve_under_root(_OUTPUT_DIR, name)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=404, detail="Leaflet file not found.") from exc
+        raise
+
+
+@app.get("/api/practice/{token}/leaflet")
+def api_practice_leaflet(
+    token: str,
+    request: Request,
+) -> Any:
+    """Public A4 leaflet PDF for anyone with the practice link (no sign-in)."""
+    if token.strip().lower() in {"qr", "shares"}:
+        raise HTTPException(status_code=404, detail="Not found.")
+    tok = token.strip()
+    allowed, retry_after = check_practice_fetch_allowed(request, tok)
+    if not allowed:
+        return _practice_rate_limit_response(retry_after)
+    allowed_tok, retry_tok = check_practice_token_allowed(tok)
+    if not allowed_tok:
+        return _practice_rate_limit_response(retry_tok)
+    row = get_practice_share_by_token(tok)
+    if not row:
+        raise HTTPException(status_code=404, detail="This practice link is invalid or has expired.")
+    if not leaflet_enabled_for_share(row):
+        # Leaders may still open while sharing is off (lead token required).
+        lead = (request.query_params.get("lead") or "").strip()
+        device_id = practice_device_id_from_request(request)
+        if not (
+            lead
+            and device_id
+            and verify_lead_token(tok, lead, row.get("expires_at"), device_id=device_id)
+        ):
+            raise HTTPException(status_code=404, detail="A4 leaflet is turned off for this practice share.")
+    path = _resolve_practice_leaflet_path(row)
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=path.name,
+        headers=practice_no_store_headers(),
+    )
 
 
 @app.get("/api/practice/{token}/stats")
@@ -5114,6 +5188,7 @@ def api_practice_lyrics_update(
         or body.mass_date is not None
         or body.mass_title is not None
         or body.leaflet_url is not None
+        or body.leaflet_enabled is not None
     )
     meta_result: dict[str, Any] | None = None
     if meta_keys:
@@ -5124,6 +5199,7 @@ def api_practice_lyrics_update(
             mass_date=body.mass_date,
             mass_title=body.mass_title,
             leaflet_url=body.leaflet_url,
+            leaflet_enabled=body.leaflet_enabled,
         )
         if not meta_result.get("ok"):
             raise HTTPException(
@@ -5150,14 +5226,24 @@ def api_attach_practice_leaflet(
     session: Optional[AuthSession] = Depends(require_approved_membership),
 ) -> dict[str, Any]:
     """Creator-only: attach an A4 Mass leaflet URL to an active practice share."""
-    if not session:
-        raise HTTPException(status_code=401, detail="Sign in required.")
     if token.strip().lower() in {"qr", "shares"}:
         raise HTTPException(status_code=404, detail="Not found.")
+    tok = token.strip()
+    # Mirror /api/generate: when auth is off, session is None and we still allow the write.
+    if auth_enabled() and not session:
+        raise HTTPException(status_code=401, detail="Sign in required.")
+    actor_id = ""
+    if session and session.user:
+        actor_id = str(session.user.user_id or "").strip()
+    if not actor_id:
+        row = get_practice_share_by_token(tok)
+        if not row:
+            raise HTTPException(status_code=404, detail="This practice link is invalid or has expired.")
+        actor_id = str(row.get("created_by") or "local").strip() or "local"
     result = attach_practice_leaflet(
-        token.strip(),
+        tok,
         leaflet_url=body.leaflet_url,
-        actor_user_id=session.user.user_id,
+        actor_user_id=actor_id,
     )
     if not result.get("ok"):
         detail = str(result.get("error") or "Could not attach leaflet.")
@@ -6062,6 +6148,7 @@ def api_generate(
                     psalm_text_override=psalm_override,
                     psalm_refrain_index=body.psalm_refrain_index,
                     psalm_response_override=(body.psalm_response_override or "").strip() or None,
+                    psalm_reference_override=(body.psalm_reference_override or "").strip() or None,
                     gospel_quote_override=gospel_override,
                     hymn_typography=body.hymn_typography,
                     include_church_logo=body.include_church_logo,
@@ -6643,6 +6730,7 @@ async def api_regenerate_pptx(
             psalm_text_override=psalm_override,
             psalm_refrain_index=body.psalm_refrain_index,
             psalm_response_override=(body.psalm_response_override or "").strip() or None,
+            psalm_reference_override=(body.psalm_reference_override or "").strip() or None,
             gospel_quote_override=gospel_override,
             include_church_logo=body.include_church_logo,
             include_church_name=body.include_church_name,

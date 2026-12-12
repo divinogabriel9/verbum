@@ -462,6 +462,7 @@
         const collLabel = formatLongDateLabel(collIso) || collIso || "";
         syncFlowFoodSponsorsHidden();
         const psalmCustom = $("flow-psalm-custom") && $("flow-psalm-custom").value.trim();
+        const psalmCustomRef = $("flow-psalm-custom-ref") && $("flow-psalm-custom-ref").value.trim();
         const foodLines = getFlowFoodSponsorsLines();
         const gospelCustom = $("flow-gospel-custom") && $("flow-gospel-custom").value.trim();
         const sentSel = $("flow-gospel-sentence");
@@ -476,6 +477,7 @@
         }
         if (psalmCustom) {
           body.psalm_text_override = psalmCustom;
+          if (psalmCustomRef) body.psalm_reference_override = psalmCustomRef;
         } else if (psalmSel && psalmSel.value !== "") {
           const pidx = parseInt(psalmSel.value, 10);
           if (!Number.isNaN(pidx)) {
@@ -622,6 +624,7 @@
           announcement_bg_colors: body.announcement_bg_colors || null,
           custom_announcement_slides: body.custom_announcement_slides || [],
           psalm_text_override: body.psalm_text_override || null,
+          psalm_reference_override: body.psalm_reference_override || null,
           psalm_refrain_index: body.psalm_refrain_index != null ? body.psalm_refrain_index : null,
           sentence_index: body.sentence_index != null ? body.sentence_index : null,
           gospel_quote_override: body.gospel_quote_override || null,

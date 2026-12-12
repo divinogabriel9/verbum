@@ -738,6 +738,23 @@ def _refrain_slide_body(refrain: str) -> str:
     return f"R. {t}" if t else ""
 
 
+def _custom_psalm_slide_body(text: str) -> str:
+    """Keep a user-authored custom refrain in full (multi-sentence / multi-line).
+
+    Unlike lectionary refrain cleanup, this does **not** truncate after the first
+    full stop — pastors often paste two short sentences as one antiphon.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    raw = repair_eaten_r_refrain(raw)
+    raw = strip_responsorial_marker(raw)
+    raw = re.sub(r"^\([^)]*\)\s*", "", raw).strip()
+    lines = [" ".join(ln.split()) for ln in raw.splitlines()]
+    body = "\n".join(ln for ln in lines if ln).strip()
+    return f"R. {body}" if body else ""
+
+
 def _first_refrain_raw_from_scraped(scraped: Optional[str]) -> str:
     text = (scraped or "").strip()
     if not text:
@@ -1009,9 +1026,8 @@ def resolve_psalm_slide_text(
     """Pick the responsorial refrain line for slides (override, chosen index, or default detection)."""
     ovr = (psalm_text_override or "").strip()
     if ovr:
-        if re.match(r"^R\.?\s", ovr, re.I):
-            return _refrain_slide_body(_extract_responsorial_refrain(ovr))
-        return _refrain_slide_body(ovr)
+        # Custom pastor text: keep every sentence / paragraph they typed.
+        return _custom_psalm_slide_body(ovr)
 
     options = collect_psalm_refrain_options(
         psalm_text,

@@ -56,6 +56,7 @@
     "flow-merienda-location": "collection_date_label",
     "flow-gospel-custom": "gospel_quote",
     "flow-psalm-custom": "psalm_refrain",
+    "flow-psalm-custom-ref": "psalm_reference",
     "poster-celebrant": "celebrant_name",
     "poster-gospel-quote": "gospel_quote",
     "settings-church-name": "church_name",

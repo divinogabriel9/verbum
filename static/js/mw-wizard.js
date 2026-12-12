@@ -564,7 +564,12 @@
           s2 += asideRow('Gloria', riteVideoAsideLabel('gloria', 'flow-gloria-choice') || '—', 'gloria');
           sections.push(reviewSection('Introductory rites', 'Step 2', s2, { step: 2 }));
           var psalm = $('flow-psalm-custom');
-          var psalmVal = (psalm && psalm.value.trim()) ? psalm.value.trim() : selText('flow-psalm-refrain');
+          var psalmCustom = psalm && psalm.value.trim();
+          var psalmRefEl = $('flow-psalm-custom-ref');
+          var psalmRef = psalmRefEl && psalmRefEl.value.trim();
+          var psalmVal = psalmCustom
+            ? (psalmRef ? (psalmRef + ' — ' + psalmCustom) : psalmCustom)
+            : selText('flow-psalm-refrain');
           var gospel = $('flow-gospel-custom');
           var gospelVal = (gospel && gospel.value.trim()) ? gospel.value.trim() : selText('flow-gospel-sentence');
           var s3 = asideRow('Readings', readingsLoaded() ? 'Loaded' : 'Not loaded', 'readings');

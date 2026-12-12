@@ -570,6 +570,7 @@ def generate_mass_media(
     psalm_text_override: Optional[str] = None,
     psalm_refrain_index: Optional[int] = None,
     psalm_response_override: Optional[str] = None,
+    psalm_reference_override: Optional[str] = None,
     gospel_quote_override: Optional[str] = None,
     hymn_typography: Optional[Mapping[str, Any]] = None,
     include_church_logo: bool = False,
@@ -621,6 +622,10 @@ def generate_mass_media(
     # refrain when the upstream sources miss them.
     effective_psalm_override = (
         (psalm_text_override or "").strip() or (psalm_response_override or "").strip() or None
+    )
+    effective_psalm_ref = (
+        (psalm_reference_override or "").strip()
+        or str(data.get("psalm") or "").strip()
     )
 
     title = data.get("title") or "Sunday Mass Celebration"
@@ -749,7 +754,7 @@ def generate_mass_media(
 
         psalm_body = resolve_psalm_slide_text(
             (data.get("psalm_text") or "").split(" or ", 1)[0].strip(),
-            data.get("psalm") or "",
+            effective_psalm_ref,
             psalm_response=(data.get("psalm_response") or "").strip(),
             psalm_text_override=effective_psalm_override,
             refrain_index=psalm_refrain_index,
@@ -813,7 +818,7 @@ def generate_mass_media(
                 first_reading_text=strip_reading_verse_markers(
                     str(data.get("first_reading_text") or "")
                 ),
-                psalm_ref=str(data.get("psalm") or ""),
+                psalm_ref=effective_psalm_ref,
                 psalm_text=psalm_body,
                 second_reading_ref=str(data.get("second_reading") or ""),
                 second_reading_text=strip_reading_verse_markers(
@@ -899,7 +904,7 @@ def generate_mass_media(
             gospel_full_text=gospel_text,
             first_reading_ref=data.get("first_reading") or "",
             first_reading_text=data.get("first_reading_text") or "",
-            psalm_ref=data.get("psalm") or "",
+            psalm_ref=effective_psalm_ref,
             psalm_text=psalm_body,
             second_reading_ref=data.get("second_reading") or "",
             second_reading_text=data.get("second_reading_text") or "",
@@ -1033,6 +1038,7 @@ def regenerate_mass_pptx(
     psalm_text_override: Optional[str] = None,
     psalm_refrain_index: Optional[int] = None,
     psalm_response_override: Optional[str] = None,
+    psalm_reference_override: Optional[str] = None,
     gospel_quote_override: Optional[str] = None,
     include_church_logo: bool = False,
     include_church_name: bool = False,
@@ -1063,6 +1069,10 @@ def regenerate_mass_pptx(
     # Manual overrides (never mutate the cached payload object).
     effective_psalm_override = (
         (psalm_text_override or "").strip() or (psalm_response_override or "").strip() or None
+    )
+    effective_psalm_ref = (
+        (psalm_reference_override or "").strip()
+        or str(data.get("psalm") or "").strip()
     )
 
     title = data.get("title") or "Sunday Mass Celebration"
@@ -1113,7 +1123,7 @@ def regenerate_mass_pptx(
 
     psalm_body = resolve_psalm_slide_text(
         (data.get("psalm_text") or "").split(" or ", 1)[0].strip(),
-        data.get("psalm") or "",
+        effective_psalm_ref,
         psalm_response=(data.get("psalm_response") or "").strip(),
         psalm_text_override=effective_psalm_override,
         refrain_index=psalm_refrain_index,
@@ -1133,7 +1143,7 @@ def regenerate_mass_pptx(
         gospel_full_text=gospel_text,
         first_reading_ref=data.get("first_reading") or "",
         first_reading_text=data.get("first_reading_text") or "",
-        psalm_ref=data.get("psalm") or "",
+        psalm_ref=effective_psalm_ref,
         psalm_text=psalm_body,
         second_reading_ref=data.get("second_reading") or "",
         second_reading_text=data.get("second_reading_text") or "",

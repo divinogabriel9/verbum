@@ -2003,14 +2003,22 @@ def _amber_header_title(slide, band_in: float = 0.5) -> None:
 
 
 def _extract_psalm_response(psalm_text: str) -> str:
-    """First refrain sentence following the ``R``/``(R)``/``R. (14c)`` marker.
+    """Refrain body for the psalm antiphon slide (uppercase).
 
-    Falls back to the first sentence of the body when no responsory marker exists.
-    Returned uppercase to mirror the template antiphon styling.
+    When the text is already a resolved slide line (``R. …``), keep the full
+    body — including multiple sentences / paragraphs from a custom override.
+    Otherwise fall back to the first sentence after a responsory marker.
     """
     text = (psalm_text or "").strip()
     if not text:
         return ""
+    # Already resolved for projection: "R. Sentence one. Sentence two."
+    leading = re.match(r"^R\.?\s+(.*)$", text, re.IGNORECASE | re.DOTALL)
+    if leading:
+        body = leading.group(1).strip()
+        lines = [" ".join(ln.split()) for ln in body.splitlines()]
+        body = "\n".join(ln for ln in lines if ln).strip()
+        return body.upper() if body else ""
     # Responsory marker: "(R)", "R." / "R/" / "R:", or "R(14c)" / "R. (cf. 11)".
     marker = re.compile(
         r"(?:\(R\)|R\s*\([^)]*\)|R[.:/])\s*(?:\([^)]*\)\s*)?",

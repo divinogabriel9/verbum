@@ -8565,7 +8565,7 @@
         "flow-penitential-choice", "flow-penitential-language", "flow-kyrie-choice", "flow-kyrie-tagalog-slide", "flow-gloria-choice",
         "flow-creed-choice", "flow-creed-language", "flow-sanctus-language", "flow-our-father-choice", "flow-lamb-choice",
         "flow-mass-language",
-        "flow-psalm-refrain", "flow-psalm-custom", "flow-gospel-sentence", "flow-gospel-custom",
+        "flow-psalm-refrain", "flow-psalm-custom", "flow-psalm-custom-ref", "flow-gospel-sentence", "flow-gospel-custom",
         "flow-collection-date", "flow-collection-amount", "flow-collection-currency",
         "flow-slide-mass-collection", "flow-slide-food-sponsor",
         "flow-slide-sponsorship-contact", "flow-slide-merienda-location",
@@ -8987,6 +8987,7 @@
       const savedSongs = draft.selectedLyricsSongs ? Object.assign({}, draft.selectedLyricsSongs) : null;
       const savedSlots = Array.isArray(draft.lyricSongSlots) ? JSON.parse(JSON.stringify(draft.lyricSongSlots)) : null;
       const savedPsalmCustom = f["flow-psalm-custom"] || "";
+      const savedPsalmCustomRef = f["flow-psalm-custom-ref"] || "";
       const savedGospelCustom = f["flow-gospel-custom"] || "";
       const savedPsalmRefrain = f["flow-psalm-refrain"];
       const savedGospelSentence = f["flow-gospel-sentence"];
@@ -8997,7 +8998,7 @@
       if (typeof setCelebrantPickerValue === "function") setCelebrantPickerValue(f.celebrant || "");
       else if ($("celebrant")) $("celebrant").value = f.celebrant || "";
       massBuilderDraftFieldIds().forEach((id) => {
-        if (id === "mass-date" || id === "flow-mass-language" || id === "flow-psalm-custom" || id === "flow-gospel-custom" ||
+        if (id === "mass-date" || id === "flow-mass-language" || id === "flow-psalm-custom" || id === "flow-psalm-custom-ref" || id === "flow-gospel-custom" ||
             id === "flow-psalm-refrain" || id === "flow-gospel-sentence") return;
         if (Object.prototype.hasOwnProperty.call(f, id)) setMassBuilderFieldValue(id, f[id]);
       });
@@ -9077,6 +9078,7 @@
       if (savedSlots) lyricSongSlots = JSON.parse(JSON.stringify(savedSlots));
       if (savedPsalmCustom) setMassBuilderFieldValue("flow-psalm-custom", savedPsalmCustom);
       else if (savedPsalmRefrain !== "" && savedPsalmRefrain != null) setMassBuilderFieldValue("flow-psalm-refrain", savedPsalmRefrain);
+      if (savedPsalmCustomRef) setMassBuilderFieldValue("flow-psalm-custom-ref", savedPsalmCustomRef);
       if (savedGospelCustom) setMassBuilderFieldValue("flow-gospel-custom", savedGospelCustom);
       else if (savedGospelSentence !== "" && savedGospelSentence != null) setMassBuilderFieldValue("flow-gospel-sentence", savedGospelSentence);
       // Migrate only ancient sticky drafts that never stored an explicit plan.
@@ -30574,6 +30576,7 @@
         if ($("flow-gospel-custom")) $("flow-gospel-custom").value = "";
         populatePsalmRefrainSelect(data);
         if ($("flow-psalm-custom")) $("flow-psalm-custom").value = "";
+        if ($("flow-psalm-custom-ref")) $("flow-psalm-custom-ref").value = "";
         if ($("flow-psalm-ref")) {
           $("flow-psalm-ref").textContent = psalmCardReference(data);
         }
@@ -34020,10 +34023,12 @@
         massGenReceiptPracticeShares = [];
       }
       const date = String(massDate || "").trim();
-      if (!String(massGenReceiptPracticeShareToken || "").trim() && date) {
-        const match = massGenReceiptPracticeShares.find((s) =>
-          isPracticeShareActiveForReceipt(s) && String(s.mass_date || "").trim() === date
-        );
+      if (!String(massGenReceiptPracticeShareToken || "").trim()) {
+        const active = massGenReceiptPracticeShares.filter(isPracticeShareActiveForReceipt);
+        let match = date
+          ? active.find((s) => String(s.mass_date || "").trim() === date)
+          : null;
+        if (!match && active.length === 1) match = active[0];
         if (match) massGenReceiptPracticeShareToken = String(match.token || "");
       }
     }
@@ -34033,18 +34038,38 @@
       const url = String(leafletUrl || "").trim();
       if (!tok || !url) return false;
       try {
-        await postJSON("/api/practice/" + encodeURIComponent(tok) + "/attach-leaflet", {
-          leaflet_url: url,
-        });
-        rememberPracticeLeafletUrl && rememberPracticeLeafletUrl(
-          ($("mass-date") && $("mass-date").value) || "",
-          url
-        );
-        return true;
-      } catch (err) {
-        if (typeof notify === "function") {
-          notify(err.message || "Could not attach leaflet to practice share.", "warn");
+        // Quiet fetch: optional attach must not force a sign-in redirect on 401.
+        if (window.VerbumAuth && window.VerbumAuth.waitUntilReady) {
+          await window.VerbumAuth.waitUntilReady();
         }
+        const headers = { "Content-Type": "application/json" };
+        if (window.VerbumAuth && window.VerbumAuth.getAuthHeaders) {
+          Object.assign(headers, await window.VerbumAuth.getAuthHeaders());
+        }
+        if (typeof practiceDeviceHeaders === "function") {
+          Object.assign(headers, practiceDeviceHeaders());
+        }
+        const res = await fetch("/api/practice/" + encodeURIComponent(tok) + "/attach-leaflet", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ leaflet_url: url }),
+        });
+        if (!res.ok) {
+          // Auth/session issues are non-fatal — leaflet URL is already in localStorage.
+          if (res.status !== 401 && res.status !== 403 && typeof notify === "function") {
+            const data = await res.json().catch(() => ({}));
+            notify(
+              sanitizePublicError(data.detail || data.error || "Could not attach leaflet to practice share."),
+              "warn"
+            );
+          }
+          return false;
+        }
+        if (typeof rememberPracticeLeafletUrl === "function") {
+          rememberPracticeLeafletUrl(($("mass-date") && $("mass-date").value) || "", url);
+        }
+        return true;
+      } catch (_err) {
         return false;
       }
     }
@@ -35874,6 +35899,7 @@
         const collLabel = formatLongDateLabel(collIso) || collIso || "";
         syncFlowFoodSponsorsHidden();
         const psalmCustom = $("flow-psalm-custom") && $("flow-psalm-custom").value.trim();
+        const psalmCustomRef = $("flow-psalm-custom-ref") && $("flow-psalm-custom-ref").value.trim();
         const foodLines = getFlowFoodSponsorsLines();
         const gospelCustom = $("flow-gospel-custom") && $("flow-gospel-custom").value.trim();
         const sentSel = $("flow-gospel-sentence");
@@ -35888,6 +35914,7 @@
         }
         if (psalmCustom) {
           body.psalm_text_override = psalmCustom;
+          if (psalmCustomRef) body.psalm_reference_override = psalmCustomRef;
         } else if (psalmSel && psalmSel.value !== "") {
           const pidx = parseInt(psalmSel.value, 10);
           if (!Number.isNaN(pidx)) {
@@ -36034,6 +36061,7 @@
           announcement_bg_colors: body.announcement_bg_colors || null,
           custom_announcement_slides: body.custom_announcement_slides || [],
           psalm_text_override: body.psalm_text_override || null,
+          psalm_reference_override: body.psalm_reference_override || null,
           psalm_refrain_index: body.psalm_refrain_index != null ? body.psalm_refrain_index : null,
           sentence_index: body.sentence_index != null ? body.sentence_index : null,
           gospel_quote_override: body.gospel_quote_override || null,
@@ -36153,11 +36181,33 @@
           poster_url: data.poster_url,
           leaflet_url: data.leaflet_url,
         });
-        if (data.leaflet_url) rememberPracticeLeafletUrl(date, data.leaflet_url);
-        if (data.leaflet_url && o.practiceShareToken) {
-          const attached = await attachLeafletToPracticeShare(o.practiceShareToken, data.leaflet_url);
-          if (attached && typeof notify === "function") {
-            notify("Leaflet attached to choir practice share.", "ok");
+        if (data.leaflet_url && date) {
+          if (typeof rememberPracticeLeafletUrl === "function") {
+            rememberPracticeLeafletUrl(date, data.leaflet_url);
+          } else {
+            try { localStorage.setItem("lf-practice-leaflet:" + String(date).trim(), String(data.leaflet_url).trim()); } catch (_e) { /* ignore */ }
+          }
+        }
+        if (data.leaflet_url && typeof attachLeafletToPracticeShare === "function") {
+          let attachTok = String(o.practiceShareToken || "").trim();
+          if (!attachTok) {
+            try {
+              const shares = typeof fetchRecentPracticeShares === "function"
+                ? await fetchRecentPracticeShares()
+                : [];
+              const active = (Array.isArray(shares) ? shares : []).filter(isPracticeShareActiveForReceipt);
+              const sameDate = date
+                ? active.filter((s) => String(s.mass_date || "").trim() === String(date).trim())
+                : [];
+              if (sameDate.length === 1) attachTok = String(sameDate[0].token || "").trim();
+              else if (active.length === 1) attachTok = String(active[0].token || "").trim();
+            } catch (_e) { /* optional */ }
+          }
+          if (attachTok) {
+            const attached = await attachLeafletToPracticeShare(attachTok, data.leaflet_url);
+            if (attached && typeof notify === "function") {
+              notify("Leaflet attached to choir practice share.", "ok");
+            }
           }
         }
         const dlMeta = { downloads: massGenerateDownloadLinks(data) };
@@ -36248,6 +36298,8 @@
         }
       }
     }
+    window.runFullMassGenerate = runFullMassGenerate;
+    window.setFlowStatus = setFlowStatus;
 
     function updatePosterLivePreview() {
       const frame = $("poster-live-preview");
@@ -40526,7 +40578,9 @@
         }
         const shareEl = $("receipt-practice-share");
         const practiceShareToken = shareEl ? String(shareEl.value || "").trim() : "";
-        massGenReceiptPracticeShareToken = practiceShareToken;
+        if (typeof massGenReceiptPracticeShareToken !== "undefined") {
+          massGenReceiptPracticeShareToken = practiceShareToken;
+        }
         closeMassGenerateReceiptModal({
           confirmed: true,
           openSlideshow: !!openSlideshow,

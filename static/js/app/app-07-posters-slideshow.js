@@ -3283,6 +3283,7 @@
         if ($("flow-gospel-custom")) $("flow-gospel-custom").value = "";
         populatePsalmRefrainSelect(data);
         if ($("flow-psalm-custom")) $("flow-psalm-custom").value = "";
+        if ($("flow-psalm-custom-ref")) $("flow-psalm-custom-ref").value = "";
         if ($("flow-psalm-ref")) {
           $("flow-psalm-ref").textContent = psalmCardReference(data);
         }

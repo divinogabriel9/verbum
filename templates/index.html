@@ -2946,9 +2946,13 @@
                       </div>
                       <div class="field">
                         <label for="flow-psalm-custom">Custom psalm text <span class="muted">(optional)</span></label>
-                        <input type="text" id="flow-psalm-custom" maxlength="500" placeholder="Overrides refrain above" />
+                        <textarea id="flow-psalm-custom" rows="3" maxlength="2000" placeholder="Overrides refrain above — one or more sentences"></textarea>
                       </div>
-                      <p class="muted flow-setup-field-hint" id="flow-psalm-label">Refrain line shown on the responsorial psalm slide.</p>
+                      <div class="field">
+                        <label for="flow-psalm-custom-ref">Custom psalm verse <span class="muted">(optional)</span></label>
+                        <input type="text" id="flow-psalm-custom-ref" maxlength="160" placeholder="e.g. Ps 23:1-3" autocomplete="off" />
+                      </div>
+                      <p class="muted flow-setup-field-hint" id="flow-psalm-label">Refrain text and verse shown on the responsorial psalm slide.</p>
                     </div>
                     <div class="flow-gospsalm-col">
                       <div class="field">
@@ -3373,7 +3377,7 @@
 
       </section>
 
-      <script src="/static/js/mw-wizard.js?v=20261206-poster-x"></script>
+      <script src="/static/js/mw-wizard.js?v=20261212-leaflet-btn"></script>
 
       <section class="page" id="radio-page" data-route="/radio">
         <div class="workspace media-hub-workspace">
@@ -5458,7 +5462,7 @@
       window.WebPptx.setAssetBase("/static/webpptx");
     }
   </script>
-  <script src="/static/js/app.js?v=20261212-ps-history"></script>
+  <script src="/static/js/app.js?v=20261212-leaflet-row"></script>
   <script src="/static/js/driver.js?v=20260703"></script>
   <script src="/static/js/guided-tour.js?v=20260920g"></script>
   <script src="/static/js/auth.js?v=20261003-token-refresh2"></script>
