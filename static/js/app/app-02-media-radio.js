@@ -3316,6 +3316,8 @@
     var massDraftAutoSaveTimer = null;
     var massDraftRestoring = false;
     var massDraftToastLastAt = 0;
+    /** Prefer this celebrant while a draft restore settles (beats community list defaulting to #1). */
+    var massDraftCelebrantLock = "";
 
     function massBuilderDraftStorageKey() {
       let scope = "local";
@@ -3636,6 +3638,18 @@
       }
     }
 
+    /** Write draft immediately (refresh / tab hide / priest & song picks). */
+    function flushMassBuilderDraftNow(options) {
+      if (massDraftRestoring) return false;
+      if (massDraftAutoSaveTimer) {
+        window.clearTimeout(massDraftAutoSaveTimer);
+        massDraftAutoSaveTimer = null;
+      }
+      if (normalizeRoute(currentRoute()) !== "/mass/builder") return false;
+      return saveMassBuilderDraft(options || {});
+    }
+    window.flushMassBuilderDraftNow = flushMassBuilderDraftNow;
+
     function autoSaveMassBuilderDraftOnLeave() {
       if (massDraftRestoring) return;
       if (massBuilderHasDraftableProgress()) {
@@ -3656,7 +3670,7 @@
         massDraftAutoSaveTimer = null;
         if (massDraftRestoring) return;
         saveMassBuilderDraft({ toast: true });
-      }, 15000);
+      }, 1200);
     }
     window.scheduleMassBuilderDraftAutoSave = scheduleMassBuilderDraftAutoSave;
 
@@ -3826,12 +3840,14 @@
     async function restoreMassBuilderDraft(draft) {
       if (!draft || !draft.fields) return;
       massDraftRestoring = true;
+      massDraftCelebrantLock = "";
       if (massDraftAutoSaveTimer) {
         window.clearTimeout(massDraftAutoSaveTimer);
         massDraftAutoSaveTimer = null;
       }
       try {
       const f = draft.fields;
+      massDraftCelebrantLock = (f.celebrant || "").trim();
       // Migrate legacy provider-branded field ids from older drafts.
       if (f["flow-openai-poster-style"] != null && f["flow-ai-poster-style"] == null) {
         f["flow-ai-poster-style"] = f["flow-openai-poster-style"];
@@ -3960,7 +3976,17 @@
       document.dispatchEvent(new CustomEvent("mw:preview"));
       } finally {
         if (typeof applySavedChurchBrandingSettings === "function") applySavedChurchBrandingSettings();
+        // Community refresh can race and default the picker to the first priest — re-apply last.
+        if (massDraftCelebrantLock && typeof setCelebrantPickerValue === "function") {
+          setCelebrantPickerValue(massDraftCelebrantLock);
+        }
         massDraftRestoring = false;
+        window.setTimeout(() => {
+          if (massDraftCelebrantLock && typeof setCelebrantPickerValue === "function") {
+            setCelebrantPickerValue(massDraftCelebrantLock);
+          }
+          massDraftCelebrantLock = "";
+        }, 2500);
       }
     }
 
@@ -3972,6 +3998,20 @@
         flowPage.addEventListener("change", scheduleMassBuilderDraftAutoSave, true);
       }
       document.addEventListener("mw:preview", scheduleMassBuilderDraftAutoSave);
+      if (!window.__massBuilderDraftUnloadBound) {
+        window.__massBuilderDraftUnloadBound = true;
+        const flushOnLeavePage = () => {
+          try {
+            if (normalizeRoute(currentRoute()) !== "/mass/builder") return;
+            flushMassBuilderDraftNow();
+          } catch (_e) { /* ignore */ }
+        };
+        window.addEventListener("pagehide", flushOnLeavePage);
+        window.addEventListener("beforeunload", flushOnLeavePage);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden") flushOnLeavePage();
+        });
+      }
       const cta = $("home-mass-cta");
       if (cta && cta.dataset.draftCtaBound !== "1") {
         cta.dataset.draftCtaBound = "1";

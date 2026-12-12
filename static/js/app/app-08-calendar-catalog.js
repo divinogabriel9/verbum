@@ -373,7 +373,7 @@
         date,
         celebrant: celebrantMain,
         co_celebrant: (($("co-celebrant") && $("co-celebrant").value.trim()) || ""),
-        songs: selectedSongsForGenerate(),
+        songs: [],
         custom_theme: pptThemePayload(activeTheme),
         poster_template: o.poster_template || "liturgical_color",
         include_social_exports: readSocialExportSettings(o),
@@ -389,7 +389,7 @@
       const church = getCommunityName();
       if (church) body.community_name = church;
       try {
-        body.hymn_typography = buildHymnTypographyPayload();
+        // Open the receipt first — song payload / hymn typography resolve after confirm.
         const receiptResult = await openMassGenerateReceiptModal(buildMassGenerateReceiptModel(o), o);
         if (!receiptResult || !receiptResult.confirmed) {
           return null;
@@ -413,10 +413,10 @@
         body.celebrant = mainAfter;
         body.co_celebrant = coAfter;
         body.songs = selectedSongsForGenerate();
+        body.hymn_typography = buildHymnTypographyPayload();
         if (!(await confirmHymnPreviewChangesBeforeGenerate())) {
           return null;
         }
-        await ensureLyricsCachedForSelectedSongs();
 
         const divIn = $("flow-divider-poster");
         const annIn = $("flow-announcement-posters");
@@ -428,19 +428,25 @@
         const hasPendingDividerFile = !!(divIn && divIn.files && divIn.files[0]);
         const hasPendingAnnFiles = !!(annIn && annIn.files && annIn.files.length);
         const hasUpload = !!(hasEarlyDivider || hasEarlyAnn || hasPendingDividerFile || hasPendingAnnFiles);
+        const earlyLeaflet = !!(o.leaflet_only);
         let genSteps = buildMassGenStepList({
           hasUpload,
-          useAi: body.include_ai_mass_poster,
+          useAi: !earlyLeaflet && !!body.include_ai_mass_poster,
           reusePoster: false,
         });
         const massGenStepIndex = (label) => genSteps.indexOf(label);
 
+        // Show the loader immediately after confirm — don't wait on lyrics/network prep.
         setMassGenLoading(true, {
-          title: "Preparing your Sunday Mass",
+          title: earlyLeaflet ? "Preparing your Mass leaflet" : "Preparing your Sunday Mass",
           steps: genSteps,
           step: 0,
         });
-        advanceMassGenStep(1);
+        advanceMassGenStep(1, {
+          message: earlyLeaflet ? "Preparing leaflet…" : "Gathering Mass details…",
+        });
+
+        await ensureLyricsCachedForSelectedSongs();
         advanceMassGenStep(2);
 
         let divider_bn = hasEarlyDivider ? String(earlyUploads.dividerBasename) : null;
@@ -664,12 +670,17 @@
 
         // Silent shared/local hero reuse (server may skip the image API), but the
         // product still charges weekly quota and always shows the AI-generation UX.
+        // Cap the probe so a slow exists-check never delays /api/generate.
         body.reuse_existing_poster = false;
         if (body.include_ai_mass_poster) {
           try {
             const qs = "date=" + encodeURIComponent(date) + "&style=" + encodeURIComponent(body.ai_poster_style || "cinematic");
-            const exRes = await fetch("/api/poster-exists?" + qs);
-            const exData = exRes.ok ? await exRes.json() : { exists: false };
+            const exData = await Promise.race([
+              fetch("/api/poster-exists?" + qs)
+                .then((exRes) => (exRes.ok ? exRes.json() : { exists: false }))
+                .catch(() => ({ exists: false })),
+              new Promise((resolve) => setTimeout(() => resolve({ exists: false }), 280)),
+            ]);
             if (exData && exData.exists) body.reuse_existing_poster = true;
           } catch (_e) {
             body.reuse_existing_poster = false;
@@ -700,7 +711,7 @@
           steps: genSteps,
           step: workIdx,
         });
-        startMassGenStepSimulation(workIdx + 1, body.include_ai_mass_poster ? 2800 : 2200);
+        startMassGenStepSimulation(workIdx + 1, body.include_ai_mass_poster ? 900 : 650);
         const data = await postJSON("/api/generate", body);
         clearMassGenProgressTimers();
         advanceMassGenStep(genSteps.length - 1, { message: body.leaflet_only ? "Almost ready…" : "Almost ready…", percent: 100 });
@@ -841,6 +852,7 @@
         }
       }
     }
+    window.runFullMassGenerate = runFullMassGenerate;
 
     function updatePosterLivePreview() {
       const frame = $("poster-live-preview");

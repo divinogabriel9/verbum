@@ -2638,7 +2638,7 @@
           flex: 0 0 auto;
         }
         .mw-gen-wrap:has(#mw-generate[hidden]) { display: none; }
-        body.is-superadmin #mw-generate::after {
+        #mw-generate::after {
           content: "";
           display: inline-block;
           width: 0.38em;

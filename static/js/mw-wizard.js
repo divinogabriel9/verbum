@@ -2426,11 +2426,20 @@
           if (selVal(selectId)) return true;
           return !!(section && window.massRiteVideoMode && window.massRiteVideoMode[section]);
         }
+        function massSongSlotsForGenerate() {
+          try {
+            if (typeof massPlanSlots === 'function') return massPlanSlots() || [];
+          } catch (e) { /* optional */ }
+          if (typeof lyricSongSlots === 'undefined' || !lyricSongSlots) return [];
+          return lyricSongSlots.filter(function (slot) {
+            return !(slot && (slot.practiceOnly || slot.optional));
+          });
+        }
         function collectMassMissingSongOptions() {
           var out = [];
           try {
-            if (typeof lyricSongSlots === 'undefined' || !lyricSongSlots || typeof selectedLyricsSongs === 'undefined') return out;
-            lyricSongSlots.forEach(function (slot) {
+            if (typeof selectedLyricsSongs === 'undefined') return out;
+            massSongSlotsForGenerate().forEach(function (slot) {
               var id = String((selectedLyricsSongs[slot.key] || '')).trim();
               if (id) return;
               out.push({
@@ -2461,9 +2470,9 @@
         function collectMassDuplicateSongOptions() {
           var out = [];
           try {
-            if (typeof lyricSongSlots === 'undefined' || !lyricSongSlots || typeof selectedLyricsSongs === 'undefined') return out;
+            if (typeof selectedLyricsSongs === 'undefined') return out;
             var byId = {};
-            lyricSongSlots.forEach(function (slot) {
+            massSongSlotsForGenerate().forEach(function (slot) {
               var id = String((selectedLyricsSongs[slot.key] || '')).trim();
               if (!id) return;
               if (!byId[id]) byId[id] = [];
@@ -2803,19 +2812,22 @@
           function triggerLeafletGenerate() {
             pendingSlideKinds = null;
             pendingPartialIncludeAiPoster = null;
+            var opts = {
+              include_leaflet: true,
+              leaflet_only: true,
+              include_ai: false,
+              openSlideshow: false,
+              autoDownloadPptx: false,
+              autoDownloadLeaflet: true,
+              setStatus: typeof window.setFlowStatus === 'function' ? window.setFlowStatus : undefined,
+            };
             if (typeof window.runFullMassGenerate === 'function') {
-              window.runFullMassGenerate({
-                include_leaflet: true,
-                leaflet_only: true,
-                include_ai: false,
-                openSlideshow: false,
-                autoDownloadPptx: false,
-                autoDownloadLeaflet: true,
-                setStatus: typeof window.setFlowStatus === 'function' ? window.setFlowStatus : undefined,
-              });
+              window.runFullMassGenerate(opts);
               return;
             }
-            triggerFullGenerate();
+            if (typeof window.notify === 'function') {
+              window.notify('Leaflet generator is not ready yet. Refresh and try again.', 'error');
+            }
           }
           function setGenMenuOpen(open) {
             var menu = $('mw-gen-menu');
@@ -2966,6 +2978,7 @@
           if ($('mw-generate')) $('mw-generate').addEventListener('click', function (e) {
             if (validateBeforeGenerate()) return;
             e.preventDefault();
+            // Everyone gets Full presentation + Offline leaflet; Partial stays SA-only via CSS.
             var menu = $('mw-gen-menu');
             setGenMenuOpen(menu ? menu.hidden : true);
           });

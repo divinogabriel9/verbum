@@ -8461,6 +8461,8 @@
     var massDraftAutoSaveTimer = null;
     var massDraftRestoring = false;
     var massDraftToastLastAt = 0;
+    /** Prefer this celebrant while a draft restore settles (beats community list defaulting to #1). */
+    var massDraftCelebrantLock = "";
 
     function massBuilderDraftStorageKey() {
       let scope = "local";
@@ -8781,6 +8783,18 @@
       }
     }
 
+    /** Write draft immediately (refresh / tab hide / priest & song picks). */
+    function flushMassBuilderDraftNow(options) {
+      if (massDraftRestoring) return false;
+      if (massDraftAutoSaveTimer) {
+        window.clearTimeout(massDraftAutoSaveTimer);
+        massDraftAutoSaveTimer = null;
+      }
+      if (normalizeRoute(currentRoute()) !== "/mass/builder") return false;
+      return saveMassBuilderDraft(options || {});
+    }
+    window.flushMassBuilderDraftNow = flushMassBuilderDraftNow;
+
     function autoSaveMassBuilderDraftOnLeave() {
       if (massDraftRestoring) return;
       if (massBuilderHasDraftableProgress()) {
@@ -8801,7 +8815,7 @@
         massDraftAutoSaveTimer = null;
         if (massDraftRestoring) return;
         saveMassBuilderDraft({ toast: true });
-      }, 15000);
+      }, 1200);
     }
     window.scheduleMassBuilderDraftAutoSave = scheduleMassBuilderDraftAutoSave;
 
@@ -8971,12 +8985,14 @@
     async function restoreMassBuilderDraft(draft) {
       if (!draft || !draft.fields) return;
       massDraftRestoring = true;
+      massDraftCelebrantLock = "";
       if (massDraftAutoSaveTimer) {
         window.clearTimeout(massDraftAutoSaveTimer);
         massDraftAutoSaveTimer = null;
       }
       try {
       const f = draft.fields;
+      massDraftCelebrantLock = (f.celebrant || "").trim();
       // Migrate legacy provider-branded field ids from older drafts.
       if (f["flow-openai-poster-style"] != null && f["flow-ai-poster-style"] == null) {
         f["flow-ai-poster-style"] = f["flow-openai-poster-style"];
@@ -9105,7 +9121,17 @@
       document.dispatchEvent(new CustomEvent("mw:preview"));
       } finally {
         if (typeof applySavedChurchBrandingSettings === "function") applySavedChurchBrandingSettings();
+        // Community refresh can race and default the picker to the first priest — re-apply last.
+        if (massDraftCelebrantLock && typeof setCelebrantPickerValue === "function") {
+          setCelebrantPickerValue(massDraftCelebrantLock);
+        }
         massDraftRestoring = false;
+        window.setTimeout(() => {
+          if (massDraftCelebrantLock && typeof setCelebrantPickerValue === "function") {
+            setCelebrantPickerValue(massDraftCelebrantLock);
+          }
+          massDraftCelebrantLock = "";
+        }, 2500);
       }
     }
 
@@ -9117,6 +9143,20 @@
         flowPage.addEventListener("change", scheduleMassBuilderDraftAutoSave, true);
       }
       document.addEventListener("mw:preview", scheduleMassBuilderDraftAutoSave);
+      if (!window.__massBuilderDraftUnloadBound) {
+        window.__massBuilderDraftUnloadBound = true;
+        const flushOnLeavePage = () => {
+          try {
+            if (normalizeRoute(currentRoute()) !== "/mass/builder") return;
+            flushMassBuilderDraftNow();
+          } catch (_e) { /* ignore */ }
+        };
+        window.addEventListener("pagehide", flushOnLeavePage);
+        window.addEventListener("beforeunload", flushOnLeavePage);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden") flushOnLeavePage();
+        });
+      }
       const cta = $("home-mass-cta");
       if (cta && cta.dataset.draftCtaBound !== "1") {
         cta.dataset.draftCtaBound = "1";
@@ -18182,6 +18222,10 @@
         updateMassSlotChip(key);
         updateMassSongPreviewButton(key);
         renderFlowSongCount();
+        if (root.id !== "practice-share-song-plan") {
+          if (typeof flushMassBuilderDraftNow === "function") flushMassBuilderDraftNow();
+          else if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
+        }
         if (root.id === "practice-share-song-plan") {
           window.requestAnimationFrame(() => focusNextPracticeShareSection(key));
         }
@@ -19045,6 +19089,7 @@
       const list = $("celebrant-list");
       if (!hidden || !display) return;
       const value = (name || "").trim();
+      const prev = (hidden.value || "").trim();
       hidden.value = value;
       if (value) {
         display.textContent = value;
@@ -19062,6 +19107,15 @@
       }
       syncCelebrantPickerDisabledState();
       syncCelebrantFromSelect();
+      if (prev === value) return;
+      // Hidden input is not a native control users edit — fire events + flush draft.
+      try {
+        hidden.dispatchEvent(new Event("input", { bubbles: true }));
+        hidden.dispatchEvent(new Event("change", { bubbles: true }));
+      } catch (_e) { /* ignore */ }
+      if (typeof massDraftRestoring !== "undefined" && massDraftRestoring) return;
+      if (typeof flushMassBuilderDraftNow === "function") flushMassBuilderDraftNow();
+      else if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
     }
 
     function closeCelebrantPicker() {
@@ -19103,7 +19157,11 @@
       const empty = $("celebrant-picker-empty");
       const hidden = $("celebrant");
       if (!list || !hidden) return;
-      const keep = (selectedName || getMainCelebrantName() || "").trim();
+      const locked =
+        (typeof massDraftCelebrantLock !== "undefined" && massDraftCelebrantLock) ||
+        (typeof massDraftRestoring !== "undefined" && massDraftRestoring ? getMainCelebrantName() : "") ||
+        "";
+      const keep = (selectedName || locked || getMainCelebrantName() || "").trim();
       const names = celebrantNamesCache.slice();
       const canAdd = canAddPriestName();
       const nameItems = names.map((name) => (
@@ -19133,9 +19191,14 @@
         chosen = keep;
       } else if (keep) {
         const match = names.find((n) => n.toLowerCase() === keep.toLowerCase());
-        chosen = match || (names.length ? names[0] : "");
+        // While restoring a draft, never fall back to the first priest on the list.
+        const restoring = typeof massDraftRestoring !== "undefined" && massDraftRestoring;
+        const hasLock = typeof massDraftCelebrantLock !== "undefined" && !!massDraftCelebrantLock;
+        chosen = match || ((restoring || hasLock) ? keep : (names.length ? names[0] : ""));
       } else if (names.length) {
-        chosen = names[0];
+        const restoring = typeof massDraftRestoring !== "undefined" && massDraftRestoring;
+        const hasLock = typeof massDraftCelebrantLock !== "undefined" && !!massDraftCelebrantLock;
+        if (!(restoring || hasLock)) chosen = names[0];
       }
       setCelebrantPickerValue(chosen);
     }
@@ -31417,10 +31480,10 @@
       const msgEl = $("mass-gen-loader-msg");
       if (msgEl) msgEl.textContent = massGenProgressState.statusText;
       updateMassGenPercent(100);
-      // Always land success in the bottom-right dock.
+      // Always land success in the bottom-right dock — keep the hold brief.
       setMassGenMinimized(true);
       syncMassGenDock();
-      await new Promise((resolve) => setTimeout(resolve, 2200));
+      await new Promise((resolve) => setTimeout(resolve, 420));
     }
 
     function setMassGenLoading(active, messageOrOpts) {
@@ -34273,7 +34336,13 @@
       const nextId = String(songId || "").trim();
       const prevId = String((selectedLyricsSongs && selectedLyricsSongs[key]) || "").trim();
       selectedLyricsSongs[key] = nextId;
-      if (prevId !== nextId) syncMassSlotMediaToSong(key, nextId);
+      if (prevId !== nextId) {
+        syncMassSlotMediaToSong(key, nextId);
+        if (typeof massDraftRestoring === "undefined" || !massDraftRestoring) {
+          if (typeof flushMassBuilderDraftNow === "function") flushMassBuilderDraftNow();
+          else if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
+        }
+      }
     }
 
     function maybeApplySongCatalogMediaToMassSlot(slotKey, songId) {
@@ -34582,7 +34651,7 @@
     }
 
     function openMassGenerateReceiptModal(model, options) {
-      return new Promise(async (resolve) => {
+      return new Promise((resolve) => {
         massGenReceiptResolve = resolve;
         massGenReceiptEditMode = false;
         massGenReceiptOptionsCache = options || {};
@@ -34596,14 +34665,20 @@
         }
         const slideBtn = $("mass-gen-receipt-slideshow");
         if (slideBtn) slideBtn.hidden = isLeafletOnly;
-        if (wantsLeaflet) {
-          await loadReceiptPracticeShares(model && model.date);
-        } else {
+        // Paint the receipt immediately — practice-share attach options load in the background.
+        if (!wantsLeaflet) {
           massGenReceiptPracticeShares = [];
           massGenReceiptPracticeShareToken = "";
         }
         renderMassGenerateReceipt(model);
         setUiOverlayOpen($("mass-gen-receipt-modal"), true);
+        if (wantsLeaflet) {
+          loadReceiptPracticeShares(model && model.date).then(() => {
+            if (massGenReceiptResolve !== resolve) return;
+            if (massGenReceiptEditMode) return;
+            renderMassGenerateReceipt(model);
+          }).catch(() => { /* ignore */ });
+        }
       });
     }
 
@@ -35849,7 +35924,7 @@
         date,
         celebrant: celebrantMain,
         co_celebrant: (($("co-celebrant") && $("co-celebrant").value.trim()) || ""),
-        songs: selectedSongsForGenerate(),
+        songs: [],
         custom_theme: pptThemePayload(activeTheme),
         poster_template: o.poster_template || "liturgical_color",
         include_social_exports: readSocialExportSettings(o),
@@ -35865,7 +35940,7 @@
       const church = getCommunityName();
       if (church) body.community_name = church;
       try {
-        body.hymn_typography = buildHymnTypographyPayload();
+        // Open the receipt first — song payload / hymn typography resolve after confirm.
         const receiptResult = await openMassGenerateReceiptModal(buildMassGenerateReceiptModel(o), o);
         if (!receiptResult || !receiptResult.confirmed) {
           return null;
@@ -35889,10 +35964,10 @@
         body.celebrant = mainAfter;
         body.co_celebrant = coAfter;
         body.songs = selectedSongsForGenerate();
+        body.hymn_typography = buildHymnTypographyPayload();
         if (!(await confirmHymnPreviewChangesBeforeGenerate())) {
           return null;
         }
-        await ensureLyricsCachedForSelectedSongs();
 
         const divIn = $("flow-divider-poster");
         const annIn = $("flow-announcement-posters");
@@ -35904,19 +35979,25 @@
         const hasPendingDividerFile = !!(divIn && divIn.files && divIn.files[0]);
         const hasPendingAnnFiles = !!(annIn && annIn.files && annIn.files.length);
         const hasUpload = !!(hasEarlyDivider || hasEarlyAnn || hasPendingDividerFile || hasPendingAnnFiles);
+        const earlyLeaflet = !!(o.leaflet_only);
         let genSteps = buildMassGenStepList({
           hasUpload,
-          useAi: body.include_ai_mass_poster,
+          useAi: !earlyLeaflet && !!body.include_ai_mass_poster,
           reusePoster: false,
         });
         const massGenStepIndex = (label) => genSteps.indexOf(label);
 
+        // Show the loader immediately after confirm — don't wait on lyrics/network prep.
         setMassGenLoading(true, {
-          title: "Preparing your Sunday Mass",
+          title: earlyLeaflet ? "Preparing your Mass leaflet" : "Preparing your Sunday Mass",
           steps: genSteps,
           step: 0,
         });
-        advanceMassGenStep(1);
+        advanceMassGenStep(1, {
+          message: earlyLeaflet ? "Preparing leaflet…" : "Gathering Mass details…",
+        });
+
+        await ensureLyricsCachedForSelectedSongs();
         advanceMassGenStep(2);
 
         let divider_bn = hasEarlyDivider ? String(earlyUploads.dividerBasename) : null;
@@ -36140,12 +36221,17 @@
 
         // Silent shared/local hero reuse (server may skip the image API), but the
         // product still charges weekly quota and always shows the AI-generation UX.
+        // Cap the probe so a slow exists-check never delays /api/generate.
         body.reuse_existing_poster = false;
         if (body.include_ai_mass_poster) {
           try {
             const qs = "date=" + encodeURIComponent(date) + "&style=" + encodeURIComponent(body.ai_poster_style || "cinematic");
-            const exRes = await fetch("/api/poster-exists?" + qs);
-            const exData = exRes.ok ? await exRes.json() : { exists: false };
+            const exData = await Promise.race([
+              fetch("/api/poster-exists?" + qs)
+                .then((exRes) => (exRes.ok ? exRes.json() : { exists: false }))
+                .catch(() => ({ exists: false })),
+              new Promise((resolve) => setTimeout(() => resolve({ exists: false }), 280)),
+            ]);
             if (exData && exData.exists) body.reuse_existing_poster = true;
           } catch (_e) {
             body.reuse_existing_poster = false;
@@ -36176,7 +36262,7 @@
           steps: genSteps,
           step: workIdx,
         });
-        startMassGenStepSimulation(workIdx + 1, body.include_ai_mass_poster ? 2800 : 2200);
+        startMassGenStepSimulation(workIdx + 1, body.include_ai_mass_poster ? 900 : 650);
         const data = await postJSON("/api/generate", body);
         clearMassGenProgressTimers();
         advanceMassGenStep(genSteps.length - 1, { message: body.leaflet_only ? "Almost ready…" : "Almost ready…", percent: 100 });
@@ -36317,6 +36403,7 @@
         }
       }
     }
+    window.runFullMassGenerate = runFullMassGenerate;
 
     function updatePosterLivePreview() {
       const frame = $("poster-live-preview");

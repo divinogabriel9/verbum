@@ -4068,10 +4068,10 @@
       const msgEl = $("mass-gen-loader-msg");
       if (msgEl) msgEl.textContent = massGenProgressState.statusText;
       updateMassGenPercent(100);
-      // Always land success in the bottom-right dock.
+      // Always land success in the bottom-right dock — keep the hold brief.
       setMassGenMinimized(true);
       syncMassGenDock();
-      await new Promise((resolve) => setTimeout(resolve, 2200));
+      await new Promise((resolve) => setTimeout(resolve, 420));
     }
 
     function setMassGenLoading(active, messageOrOpts) {
@@ -6924,7 +6924,13 @@
       const nextId = String(songId || "").trim();
       const prevId = String((selectedLyricsSongs && selectedLyricsSongs[key]) || "").trim();
       selectedLyricsSongs[key] = nextId;
-      if (prevId !== nextId) syncMassSlotMediaToSong(key, nextId);
+      if (prevId !== nextId) {
+        syncMassSlotMediaToSong(key, nextId);
+        if (typeof massDraftRestoring === "undefined" || !massDraftRestoring) {
+          if (typeof flushMassBuilderDraftNow === "function") flushMassBuilderDraftNow();
+          else if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
+        }
+      }
     }
 
     function maybeApplySongCatalogMediaToMassSlot(slotKey, songId) {
@@ -7233,7 +7239,7 @@
     }
 
     function openMassGenerateReceiptModal(model, options) {
-      return new Promise(async (resolve) => {
+      return new Promise((resolve) => {
         massGenReceiptResolve = resolve;
         massGenReceiptEditMode = false;
         massGenReceiptOptionsCache = options || {};
@@ -7247,14 +7253,20 @@
         }
         const slideBtn = $("mass-gen-receipt-slideshow");
         if (slideBtn) slideBtn.hidden = isLeafletOnly;
-        if (wantsLeaflet) {
-          await loadReceiptPracticeShares(model && model.date);
-        } else {
+        // Paint the receipt immediately — practice-share attach options load in the background.
+        if (!wantsLeaflet) {
           massGenReceiptPracticeShares = [];
           massGenReceiptPracticeShareToken = "";
         }
         renderMassGenerateReceipt(model);
         setUiOverlayOpen($("mass-gen-receipt-modal"), true);
+        if (wantsLeaflet) {
+          loadReceiptPracticeShares(model && model.date).then(() => {
+            if (massGenReceiptResolve !== resolve) return;
+            if (massGenReceiptEditMode) return;
+            renderMassGenerateReceipt(model);
+          }).catch(() => { /* ignore */ });
+        }
       });
     }
 

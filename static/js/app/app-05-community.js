@@ -847,6 +847,10 @@
         updateMassSlotChip(key);
         updateMassSongPreviewButton(key);
         renderFlowSongCount();
+        if (root.id !== "practice-share-song-plan") {
+          if (typeof flushMassBuilderDraftNow === "function") flushMassBuilderDraftNow();
+          else if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
+        }
         if (root.id === "practice-share-song-plan") {
           window.requestAnimationFrame(() => focusNextPracticeShareSection(key));
         }
@@ -1710,6 +1714,7 @@
       const list = $("celebrant-list");
       if (!hidden || !display) return;
       const value = (name || "").trim();
+      const prev = (hidden.value || "").trim();
       hidden.value = value;
       if (value) {
         display.textContent = value;
@@ -1727,6 +1732,15 @@
       }
       syncCelebrantPickerDisabledState();
       syncCelebrantFromSelect();
+      if (prev === value) return;
+      // Hidden input is not a native control users edit — fire events + flush draft.
+      try {
+        hidden.dispatchEvent(new Event("input", { bubbles: true }));
+        hidden.dispatchEvent(new Event("change", { bubbles: true }));
+      } catch (_e) { /* ignore */ }
+      if (typeof massDraftRestoring !== "undefined" && massDraftRestoring) return;
+      if (typeof flushMassBuilderDraftNow === "function") flushMassBuilderDraftNow();
+      else if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
     }
 
     function closeCelebrantPicker() {
@@ -1768,7 +1782,11 @@
       const empty = $("celebrant-picker-empty");
       const hidden = $("celebrant");
       if (!list || !hidden) return;
-      const keep = (selectedName || getMainCelebrantName() || "").trim();
+      const locked =
+        (typeof massDraftCelebrantLock !== "undefined" && massDraftCelebrantLock) ||
+        (typeof massDraftRestoring !== "undefined" && massDraftRestoring ? getMainCelebrantName() : "") ||
+        "";
+      const keep = (selectedName || locked || getMainCelebrantName() || "").trim();
       const names = celebrantNamesCache.slice();
       const canAdd = canAddPriestName();
       const nameItems = names.map((name) => (
@@ -1798,9 +1816,14 @@
         chosen = keep;
       } else if (keep) {
         const match = names.find((n) => n.toLowerCase() === keep.toLowerCase());
-        chosen = match || (names.length ? names[0] : "");
+        // While restoring a draft, never fall back to the first priest on the list.
+        const restoring = typeof massDraftRestoring !== "undefined" && massDraftRestoring;
+        const hasLock = typeof massDraftCelebrantLock !== "undefined" && !!massDraftCelebrantLock;
+        chosen = match || ((restoring || hasLock) ? keep : (names.length ? names[0] : ""));
       } else if (names.length) {
-        chosen = names[0];
+        const restoring = typeof massDraftRestoring !== "undefined" && massDraftRestoring;
+        const hasLock = typeof massDraftCelebrantLock !== "undefined" && !!massDraftCelebrantLock;
+        if (!(restoring || hasLock)) chosen = names[0];
       }
       setCelebrantPickerValue(chosen);
     }

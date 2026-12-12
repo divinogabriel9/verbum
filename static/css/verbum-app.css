@@ -21172,15 +21172,15 @@
       visibility: hidden;
       pointer-events: none;
       transition:
-        opacity var(--motion-duration-base) var(--motion-ease-out),
-        visibility 0s linear var(--motion-duration-base);
+        opacity 80ms var(--motion-ease-out),
+        visibility 0s linear 80ms;
     }
     .mass-gen-loader.visible {
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
       transition:
-        opacity var(--motion-duration-base) var(--motion-ease-out),
+        opacity 80ms var(--motion-ease-out),
         visibility 0s;
     }
     .mass-gen-loader__panel {

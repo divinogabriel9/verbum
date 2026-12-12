@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
 from reportlab.lib.colors import Color, HexColor
-from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
@@ -54,6 +54,7 @@ CONTENT_H = CELL_H - 2 * MARGIN - FOOTER_H
 
 _CREAM = HexColor("#F7F3EA")
 _INK = HexColor("#1C1916")
+_WHITE = HexColor("#FFFFFF")
 _MUTED = HexColor("#5C564E")
 _DEFAULT_ACCENT = HexColor("#6B2D3C")
 _SONG_RED = HexColor("#9E1B1B")
@@ -184,6 +185,9 @@ def _compact_repeating_lyrics(text: str) -> str:
     def _label_html(text_label: str) -> str:
         return f'<font name="{_ACTIVE_ITALIC}"><i>{_esc(text_label)}</i></font>'
 
+    def _repeat_cue_html(cue: str) -> str:
+        return f'<font name="{_ACTIVE_BOLD}"><b>{_esc(cue)}</b></font>'
+
     def _emit_section(lab: str, body_lines: list[str]) -> None:
         parts: list[str] = []
         if lab:
@@ -201,7 +205,7 @@ def _compact_repeating_lyrics(text: str) -> str:
 
         if sk == "chorus":
             if chorus_done:
-                out.append(_label_html("(chorus)"))
+                out.append(_repeat_cue_html("(chorus)"))
                 continue
             if norm:
                 seen_chorus = norm
@@ -211,7 +215,7 @@ def _compact_repeating_lyrics(text: str) -> str:
 
         if sk == "refrain":
             if refrain_done:
-                out.append(_label_html("(refrain)"))
+                out.append(_repeat_cue_html("(refrain)"))
                 continue
             if norm:
                 seen_refrain = norm
@@ -221,17 +225,17 @@ def _compact_repeating_lyrics(text: str) -> str:
 
         # Unlabeled (or verse) block that repeats a known chorus/refrain body
         if norm and seen_chorus and norm == seen_chorus:
-            out.append(_label_html("(chorus)"))
+            out.append(_repeat_cue_html("(chorus)"))
             continue
         if norm and seen_refrain and norm == seen_refrain:
-            out.append(_label_html("(refrain)"))
+            out.append(_repeat_cue_html("(refrain)"))
             continue
 
         # Unlabeled stanza that repeats later in the song (no headers)
         if not lab and norm and len(norm) >= 40:
             count = unlabeled_seen.get(norm, 0)
             if count >= 1:
-                out.append(_label_html("(chorus)"))
+                out.append(_repeat_cue_html("(chorus)"))
                 unlabeled_seen[norm] = count + 1
                 continue
             unlabeled_seen[norm] = 1
@@ -543,6 +547,17 @@ def _styles(
             spaceAfter=sz(5.0),
             alignment=TA_JUSTIFY,
         ),
+        # Major Mass-part banner: white caps on a solid black bar (missalette style).
+        "section_banner": ParagraphStyle(
+            f"lf_sec_banner_{tag}",
+            fontName=bold_font,
+            fontSize=sz(10.5),
+            leading=sz(12.5),
+            textColor=_WHITE,
+            alignment=TA_LEFT,
+            spaceBefore=0,
+            spaceAfter=0,
+        ),
         "h": ParagraphStyle(
             f"lf_h_{tag}",
             fontName=bold_font,
@@ -669,8 +684,49 @@ def _section_break(story: list[Any], gap: float = _SECTION_GAP) -> None:
         story.append(Spacer(1, gap))
 
 
+def _section_banner(
+    story: list[Any],
+    styles: dict[str, ParagraphStyle],
+    text: str,
+    *,
+    gap_before: float = 6.0,
+    gap_after: float = 1.5,
+) -> None:
+    """Tight black highlight wrapping only the section title text (leaflet-only)."""
+    label = _WS.sub(" ", (text or "").strip()).upper()
+    if not label:
+        return
+    style = styles["section_banner"]
+    para = _P(_esc(label), style)
+    if para is None:
+        return
+    pad_v = 1.6
+    pad_h = 3.0
+    text_w = pdfmetrics.stringWidth(label, style.fontName, style.fontSize)
+    bar_w = min(CONTENT_W, text_w + 2 * pad_h + 1.0)
+    bar = Table([[para]], colWidths=[bar_w])
+    bar.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), _INK),
+                ("TEXTCOLOR", (0, 0), (-1, -1), _WHITE),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), pad_h),
+                ("RIGHTPADDING", (0, 0), (-1, -1), pad_h),
+                ("TOPPADDING", (0, 0), (-1, -1), pad_v),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), pad_v),
+            ]
+        )
+    )
+    if gap_before > 0:
+        story.append(Spacer(1, gap_before))
+    story.append(bar)
+    if gap_after > 0:
+        story.append(Spacer(1, gap_after))
+
+
 def _heading(story: list[Any], styles: dict[str, ParagraphStyle], text: str) -> None:
-    _add(story, _P(_esc(text), styles["h"]))
+    _add(story, _P(f"<u>{_esc(text)}</u>", styles["h"]))
 
 
 def _block(
@@ -995,10 +1051,11 @@ def _build_mass_flow(
     story.append(Spacer(1, 5))
 
     # --- Entrance ---
-    _add(story, _P("<u>Introductory Rites</u>", styles["title"]))
+    # First banner sits flush under the cover — no air above or below.
+    _section_banner(story, styles, "The Introductory Rites", gap_before=0, gap_after=0)
     _add_song(
         story, styles, by.get("entrance"), "Entrance",
-        lyric_chars=lyric_chars, titles_only=titles_only,
+        lyric_chars=lyric_chars, titles_only=titles_only, gap=0,
     )
 
     # --- Greeting / Penitential / Gloria ---
@@ -1010,13 +1067,15 @@ def _build_mass_flow(
         _block(story, styles, "Gloria", prayer("gloria"), continuous=True)
 
     # --- Liturgy of the Word ---
-    _add(story, _P("<u>Liturgy of the Word</u>", styles["title"]))
+    _section_banner(story, styles, "Liturgy of the Word")
+    first_word_gap = 0.0  # keep first item tight under the banner
     fr = _maybe_clip(first_reading_text, int(cfg.get("reading") or 0))
     if first_reading_ref or fr:
         head = "First Reading"
         if first_reading_ref:
             head = f"First Reading — {_clean_space(first_reading_ref)}"
-        _block(story, styles, head, fr)
+        _block(story, styles, head, fr, gap=first_word_gap)
+        first_word_gap = _SECTION_GAP
         if not cfg.get("drop_dialogues"):
             _add(
                 story,
@@ -1027,20 +1086,23 @@ def _build_mass_flow(
         head = "Responsorial Psalm"
         if psalm_ref:
             head = f"Responsorial Psalm — {_clean_space(psalm_ref)}"
-        _block(story, styles, head, ps)
+        _block(story, styles, head, ps, gap=first_word_gap)
+        first_word_gap = _SECTION_GAP
     sr = _maybe_clip(second_reading_text, int(cfg.get("reading") or 0))
     if second_reading_ref or sr:
         head = "Second Reading"
         if second_reading_ref:
             head = f"Second Reading — {_clean_space(second_reading_ref)}"
-        _block(story, styles, head, sr)
+        _block(story, styles, head, sr, gap=first_word_gap)
+        first_word_gap = _SECTION_GAP
         if not cfg.get("drop_dialogues"):
             _add(
                 story,
                 _P(_dialogue_line("The Word of the Lord.", "Thanks be to God."), styles["response"]),
             )
     if gospel_acclamation:
-        _section_break(story)
+        _section_break(story, first_word_gap)
+        first_word_gap = _SECTION_GAP
         _heading(story, styles, "Gospel Acclamation")
         acc_html = _gospel_acclamation_html(
             _maybe_clip(gospel_acclamation, 280),
@@ -1054,7 +1116,8 @@ def _build_mass_flow(
         head = "Gospel"
         if gospel_reference:
             head = f"Gospel — {_clean_space(gospel_reference)}"
-        _section_break(story)
+        _section_break(story, first_word_gap)
+        first_word_gap = _SECTION_GAP
         if not cfg.get("drop_dialogues"):
             _add(
                 story,
@@ -1090,12 +1153,13 @@ def _build_mass_flow(
         )
 
     # --- Liturgy of the Eucharist ---
-    _add(story, _P("<u>Liturgy of the Eucharist</u>", styles["title"]))
+    _section_banner(story, styles, "Liturgy of the Eucharist")
     _add_song(
         story, styles, by.get("offertory"), "Offertory",
-        lyric_chars=lyric_chars, titles_only=titles_only,
+        lyric_chars=lyric_chars, titles_only=titles_only, gap=0,
     )
-    _block(story, styles, "Pray, brethren", prayer("pray_brethren"))
+    # Body only — no "Pray, brethren" subheading.
+    _block(story, styles, "", prayer("pray_brethren"), gap=0 if not by.get("offertory") else _SECTION_GAP)
     _block(story, styles, "Preface dialogue", prayer("preface"))
     _block(story, styles, "Sanctus", prayer("sanctus"), continuous=True)
     _block(story, styles, "Mystery of Faith", prayer("mystery"))
@@ -1123,10 +1187,10 @@ def _build_mass_flow(
         )
 
     # --- Closing ---
-    _add(story, _P("<u>Concluding Rites</u>", styles["title"]))
+    _section_banner(story, styles, "Concluding Rites")
     _add_song(
         story, styles, by.get("recessional"), "Recessional",
-        lyric_chars=lyric_chars, titles_only=titles_only,
+        lyric_chars=lyric_chars, titles_only=titles_only, gap=0,
     )
     max_notes = int(cfg.get("max_notes") or 0)
     if max_notes > 0 and not cfg.get("drop_announcements"):
