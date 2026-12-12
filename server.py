@@ -115,6 +115,7 @@ from services.choir_practice_shares import (
     get_practice_share_by_token,
     list_recent_practice_shares,
     practice_catalog_index,
+    attach_practice_leaflet,
     reset_practice_leader_pin,
     reset_practice_share_pin,
     resolve_practice_song,
@@ -2145,6 +2146,7 @@ class PracticeShareBody(BaseModel):
     ttl_days: int = Field(0, ge=0, le=7)
     # Optional legacy choir PIN — ignored for new open-link shares.
     optional_pin: str = Field("", max_length=6)
+    leaflet_url: str = Field("", max_length=2000)
 
 
 class PracticeUnlockBody(BaseModel):
@@ -2186,6 +2188,11 @@ class PracticeLyricsUpdateBody(BaseModel):
     celebrant: Optional[str] = Field(None, max_length=240)
     mass_date: Optional[str] = Field(None, max_length=32)
     mass_title: Optional[str] = Field(None, max_length=240)
+    leaflet_url: Optional[str] = Field(None, max_length=2000)
+
+
+class PracticeAttachLeafletBody(BaseModel):
+    leaflet_url: str = Field(..., min_length=1, max_length=2000)
 
 
 class PracticeLyricsLibraryBody(BaseModel):
@@ -5106,6 +5113,7 @@ def api_practice_lyrics_update(
         or body.celebrant is not None
         or body.mass_date is not None
         or body.mass_title is not None
+        or body.leaflet_url is not None
     )
     meta_result: dict[str, Any] | None = None
     if meta_keys:
@@ -5115,6 +5123,7 @@ def api_practice_lyrics_update(
             celebrant=body.celebrant,
             mass_date=body.mass_date,
             mass_title=body.mass_title,
+            leaflet_url=body.leaflet_url,
         )
         if not meta_result.get("ok"):
             raise HTTPException(
@@ -5130,6 +5139,37 @@ def api_practice_lyrics_update(
     else:
         raise HTTPException(status_code=400, detail="Nothing to save.")
     return JSONResponse(result, headers=practice_no_store_headers())
+
+
+
+@app.post("/api/practice/{token}/attach-leaflet")
+def api_attach_practice_leaflet(
+    token: str,
+    body: PracticeAttachLeafletBody,
+    request: Request,
+    session: Optional[AuthSession] = Depends(require_approved_membership),
+) -> dict[str, Any]:
+    """Creator-only: attach an A4 Mass leaflet URL to an active practice share."""
+    if not session:
+        raise HTTPException(status_code=401, detail="Sign in required.")
+    if token.strip().lower() in {"qr", "shares"}:
+        raise HTTPException(status_code=404, detail="Not found.")
+    result = attach_practice_leaflet(
+        token.strip(),
+        leaflet_url=body.leaflet_url,
+        actor_user_id=session.user.user_id,
+    )
+    if not result.get("ok"):
+        detail = str(result.get("error") or "Could not attach leaflet.")
+        status = 403 if "creator" in detail.lower() else 400
+        if "invalid" in detail.lower() or "expired" in detail.lower():
+            status = 404
+        raise HTTPException(status_code=status, detail=detail)
+    return _enrich_practice_share_urls(
+        request,
+        result,
+        device_id=practice_device_id_from_request(request),
+    )
 
 
 @app.post("/api/practice/{token}/reveal-leader-pin")
@@ -5449,6 +5489,7 @@ def api_create_practice_share(
             songs=songs,
             ttl_days=body.ttl_days,
             optional_pin=body.optional_pin,
+            leaflet_url=body.leaflet_url,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

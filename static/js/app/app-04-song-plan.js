@@ -3562,6 +3562,25 @@
       window.open(url, "_blank", "noopener,noreferrer");
     }
 
+
+    function practiceLeafletStorageKey(massDate) {
+      return "lf-practice-leaflet:" + String(massDate || "").trim();
+    }
+
+    function rememberPracticeLeafletUrl(massDate, leafletUrl) {
+      const date = String(massDate || "").trim();
+      const url = String(leafletUrl || "").trim();
+      if (!date || !url) return;
+      try { localStorage.setItem(practiceLeafletStorageKey(date), url); } catch (_e) { /* ignore */ }
+    }
+
+    function recalledPracticeLeafletUrl(massDate) {
+      const date = String(massDate || "").trim();
+      if (!date) return "";
+      try { return String(localStorage.getItem(practiceLeafletStorageKey(date)) || "").trim(); }
+      catch (_e) { return ""; }
+    }
+
     async function createPracticeShareLink() {
       const status = $("practice-share-status");
       const loading = $("practice-share-loading");
@@ -3605,6 +3624,7 @@
           celebrant: celebrant,
           songs: songs,
           ttl_days: 0,
+          leaflet_url: recalledPracticeLeafletUrl(date),
         });
         if (!data.ok) throw new Error(data.error || data.detail || "Could not create link.");
         if (typeof churchMembershipState === "object" && churchMembershipState.is_free_tier) {

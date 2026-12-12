@@ -6664,6 +6664,100 @@
       syncOpenAiPosterUi();
     }
 
+
+    var massGenReceiptPracticeShares = [];
+    var massGenReceiptPracticeShareToken = "";
+
+    function isPracticeShareActiveForReceipt(share) {
+      if (!share || share.status !== "active") return false;
+      const expiresMs = share.expires_at ? new Date(share.expires_at).getTime() : 0;
+      return !expiresMs || expiresMs > Date.now();
+    }
+
+    function renderReceiptPracticeShareAttach(massDate) {
+      const date = String(massDate || "").trim();
+      const shares = (massGenReceiptPracticeShares || []).filter(isPracticeShareActiveForReceipt);
+      const sameDate = date
+        ? shares.filter((s) => String(s.mass_date || "").trim() === date)
+        : [];
+      const list = sameDate.length ? sameDate : shares;
+      const selected = String(massGenReceiptPracticeShareToken || "").trim();
+      let options = '<option value="">Don\'t attach</option>';
+      if (!list.length) {
+        options += '<option value="" disabled>No active choir practice shares</option>';
+      } else {
+        list.forEach((share) => {
+          const tok = String(share.token || "");
+          const title = String(share.mass_title || "").trim() || "Mass lyrics";
+          const md = String(share.mass_date || "").trim();
+          const dateLabel = md && typeof formatPracticeMassDate === "function"
+            ? (formatPracticeMassDate(md) || md)
+            : md;
+          const songs = Number(share.song_count || 0);
+          const label = [title, dateLabel, songs ? (songs + " song" + (songs === 1 ? "" : "s")) : ""]
+            .filter(Boolean).join(" · ");
+          const sel = (selected && selected === tok) || (!selected && sameDate.length === 1 && sameDate[0] === share)
+            ? " selected"
+            : "";
+          options += '<option value="' + escapeHtml(tok) + '"' + sel + ">" + escapeHtml(label) + "</option>";
+        });
+      }
+      const hint = sameDate.length
+        ? "Wire this A4 leaflet to an active choir lyrics share for this Mass date."
+        : (shares.length
+          ? "No active share for this date — you can still attach another active share."
+          : "Create a choir practice share first, then attach the leaflet here.");
+      return (
+        "<div class=\"mass-gen-receipt__block\">" +
+          "<p class=\"mass-gen-receipt__block-label\">Choir practice share</p>" +
+          "<label class=\"mass-gen-receipt__attach\" for=\"receipt-practice-share\">" +
+            "<span class=\"mass-gen-receipt__attach-hint\">" + escapeHtml(hint) + "</span>" +
+            "<select id=\"receipt-practice-share\" class=\"mass-gen-receipt__edit\">" + options + "</select>" +
+          "</label>" +
+        "</div>"
+      );
+    }
+
+    async function loadReceiptPracticeShares(massDate) {
+      massGenReceiptPracticeShares = [];
+      try {
+        if (typeof fetchRecentPracticeShares === "function") {
+          const shares = await fetchRecentPracticeShares();
+          massGenReceiptPracticeShares = Array.isArray(shares) ? shares : [];
+        }
+      } catch (_err) {
+        massGenReceiptPracticeShares = [];
+      }
+      const date = String(massDate || "").trim();
+      if (!String(massGenReceiptPracticeShareToken || "").trim() && date) {
+        const match = massGenReceiptPracticeShares.find((s) =>
+          isPracticeShareActiveForReceipt(s) && String(s.mass_date || "").trim() === date
+        );
+        if (match) massGenReceiptPracticeShareToken = String(match.token || "");
+      }
+    }
+
+    async function attachLeafletToPracticeShare(token, leafletUrl) {
+      const tok = String(token || "").trim();
+      const url = String(leafletUrl || "").trim();
+      if (!tok || !url) return false;
+      try {
+        await postJSON("/api/practice/" + encodeURIComponent(tok) + "/attach-leaflet", {
+          leaflet_url: url,
+        });
+        if (typeof rememberPracticeLeafletUrl === "function") {
+          rememberPracticeLeafletUrl(($("mass-date") && $("mass-date").value) || "", url);
+        }
+        return true;
+      } catch (err) {
+        if (typeof notify === "function") {
+          notify(err.message || "Could not attach leaflet to practice share.", "warn");
+        }
+        return false;
+      }
+    }
+
+
     var massGenReceiptResolve = null;
     var massGenReceiptEditMode = false;
     var massGenReceiptOptionsCache = null;
@@ -6743,6 +6837,7 @@
             "</div>" +
           "</div>"
         : "";
+      const leafletShareBlock = isLeaflet ? renderReceiptPracticeShareAttach(model.date) : "";
       return (
         alertHtml +
         "<div class=\"mass-gen-receipt__hero\">" +
@@ -6760,6 +6855,7 @@
         songLines +
         "</div>" +
         leafletColorBlock +
+        leafletShareBlock +
         (foot ? "<p class=\"mass-gen-receipt__foot\">" + escapeHtml(foot) + "</p>" : "")
       );
     }
@@ -7130,11 +7226,12 @@
     }
 
     function openMassGenerateReceiptModal(model, options) {
-      return new Promise((resolve) => {
+      return new Promise(async (resolve) => {
         massGenReceiptResolve = resolve;
         massGenReceiptEditMode = false;
         massGenReceiptOptionsCache = options || {};
         const isLeafletOnly = !!(options && options.leaflet_only);
+        const wantsLeaflet = !!(options && (options.leaflet_only || options.include_leaflet));
         const desc = $("mass-gen-receipt-desc");
         if (desc) {
           desc.textContent = isLeafletOnly
@@ -7143,6 +7240,12 @@
         }
         const slideBtn = $("mass-gen-receipt-slideshow");
         if (slideBtn) slideBtn.hidden = isLeafletOnly;
+        if (wantsLeaflet) {
+          await loadReceiptPracticeShares(model && model.date);
+        } else {
+          massGenReceiptPracticeShares = [];
+          massGenReceiptPracticeShareToken = "";
+        }
         renderMassGenerateReceipt(model);
         setUiOverlayOpen($("mass-gen-receipt-modal"), true);
       });

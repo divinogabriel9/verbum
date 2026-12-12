@@ -397,6 +397,7 @@
         if (receiptResult.leafletSongColor) {
           o.leaflet_song_title_color = receiptResult.leafletSongColor;
         }
+        o.practiceShareToken = String(receiptResult.practiceShareToken || "").trim();
         o.openSlideshow = !!receiptResult.openSlideshow;
         if (o.openSlideshow) {
           o.autoDownloadPptx = false;
@@ -740,6 +741,15 @@
           poster_url: data.poster_url,
           leaflet_url: data.leaflet_url,
         });
+        if (data.leaflet_url && date) {
+          try { localStorage.setItem("lf-practice-leaflet:" + String(date).trim(), String(data.leaflet_url).trim()); } catch (_e) { /* ignore */ }
+        }
+        if (data.leaflet_url && o.practiceShareToken && typeof attachLeafletToPracticeShare === "function") {
+          const attached = await attachLeafletToPracticeShare(o.practiceShareToken, data.leaflet_url);
+          if (attached && typeof notify === "function") {
+            notify("Leaflet attached to choir practice share.", "ok");
+          }
+        }
         const dlMeta = { downloads: massGenerateDownloadLinks(data) };
         const wantSlideshow = !!o.openSlideshow && !body.leaflet_only;
         const leafletOnly = !!body.leaflet_only;

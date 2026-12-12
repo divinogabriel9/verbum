@@ -104,10 +104,22 @@
       --theme-color: #8f3d2c;
     }
     html[data-theme="paper"] body {
-      background:
-        radial-gradient(ellipse at 20% 0%, rgba(255,255,255,0.35), transparent 50%),
-        radial-gradient(ellipse at 80% 100%, rgba(180,140,90,0.12), transparent 45%),
-        var(--bg);
+      background-color: #f4e8d0;
+      background-image:
+        linear-gradient(90deg, transparent 0, transparent 47px, rgba(176, 64, 48, 0.28) 47px, rgba(176, 64, 48, 0.28) 49px, transparent 49px),
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0,
+          transparent 27px,
+          rgba(90, 130, 170, 0.32) 27px,
+          rgba(90, 130, 170, 0.32) 28px
+        );
+      background-attachment: fixed;
+    }
+    html[data-theme="paper"] .practice-lyric-block,
+    html[data-theme="paper"] .practice-top,
+    html[data-theme="paper"] .practice-tabs {
+      background: color-mix(in srgb, #fffaf0 88%, transparent);
     }
     * { box-sizing: border-box; }
     html {
@@ -258,6 +270,47 @@
       justify-content: center;
       cursor: grab;
       padding: 0;
+    }
+
+    .practice-block-kind {
+      appearance: none;
+      -webkit-appearance: none;
+      min-height: 28px;
+      max-width: 8.5rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-soft);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.72rem;
+      font-weight: 650;
+      padding: 0 22px 0 8px;
+      cursor: pointer;
+    }
+    .practice-add-verse {
+      margin: 6px 0;
+    }
+    .practice-leaflet-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 650;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .practice-leaflet-link[hidden] { display: none; }
+    .practice-leaflet-link:hover {
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+      background: color-mix(in srgb, var(--accent) 6%, var(--card));
     }
     .practice-add-verse {
       margin-top: 4px;
@@ -1434,7 +1487,7 @@
           <input type="date" id="practice-meta-date" />
         </div>
       </div>
-      <p class="practice-lead-note" id="practice-lead-note" hidden>Edit church, priest, and date above. Drag verse blocks to reorder, or add a new verse. Save for choir, or Save to library.</p>
+      <a class="practice-leaflet-link" id="practice-leaflet-link" href="#" target="_blank" rel="noopener noreferrer" hidden>View Mass leaflet (A4)</a>
     </header>
 
     <div class="practice-member-overlay" id="practice-member-overlay" hidden>
@@ -1579,7 +1632,7 @@
       const libraryConfirmStatus = document.getElementById("practice-library-confirm-status");
       const libraryConfirmCopy = document.getElementById("practice-library-confirm-copy");
       const leaderModeBtn = document.getElementById("practice-leader-mode");
-      const leadNote = document.getElementById("practice-lead-note");
+      const leafletLink = document.getElementById("practice-leaflet-link");
       const sendMemberBtn = document.getElementById("practice-send-member");
       const memberOverlay = document.getElementById("practice-member-overlay");
       const memberList = document.getElementById("practice-member-list");
@@ -1867,7 +1920,7 @@
             pad: 8,
             shape: "pill",
             align: "end",
-            html: "<p>Press <strong>Play</strong> to start practicing with the audio.</p>",
+            html: "<p>Press <strong>Play practice video</strong> to start.</p>",
             getEl: function () { return document.getElementById("practice-yt-play"); },
           });
         }
@@ -2113,7 +2166,6 @@
           if (leadAction) leadAction.hidden = true;
           if (libraryAction) libraryAction.hidden = true;
           if (sendMemberBtn) sendMemberBtn.hidden = true;
-          if (leadNote) leadNote.hidden = true;
           return;
         }
         if (leadAction) {
@@ -2134,17 +2186,27 @@
             libraryAction.disabled = false;
             libraryAction.textContent = "Save to library";
           }
-          if (leadNote) leadNote.hidden = false;
         } else {
           if (leadAction) {
             leadAction.textContent = "Edit";
             leadAction.classList.add("practice-top__action--secondary");
           }
           if (libraryAction) libraryAction.hidden = true;
-          if (leadNote) leadNote.hidden = true;
         }
         syncMetaEditChrome();
         if (!state.isLeader && presence) presence.hidden = true;
+      }
+
+      function syncLeafletLink() {
+        if (!leafletLink) return;
+        const url = String((state.meta && state.meta.leaflet_url) || "").trim();
+        if (!url) {
+          leafletLink.hidden = true;
+          leafletLink.removeAttribute("href");
+          return;
+        }
+        leafletLink.href = url;
+        leafletLink.hidden = false;
       }
 
       function stopSeatHeartbeat() {
@@ -2485,8 +2547,7 @@
         if (libraryAction) libraryAction.hidden = true;
         if (leaderModeBtn) leaderModeBtn.hidden = true;
         if (sendMemberBtn) sendMemberBtn.hidden = true;
-        if (leadNote) leadNote.hidden = true;
-        setPracticeChromeReady(false);
+                setPracticeChromeReady(false);
         stopPoll();
         stopSeatHeartbeat();
         root.innerHTML =
@@ -2708,26 +2769,63 @@
         );
       }
 
+
+      var PRACTICE_BLOCK_KINDS = [
+        { value: "verse", label: "Verse" },
+        { value: "chorus", label: "Chorus" },
+        { value: "pre-chorus", label: "Pre-Chorus" },
+        { value: "refrain", label: "Refrain" },
+        { value: "bridge", label: "Bridge" },
+        { value: "outro", label: "Outro" },
+        { value: "intro", label: "Intro" },
+        { value: "response", label: "Response" },
+        { value: "stanza", label: "Stanza" },
+        { value: "coda", label: "Coda" },
+        { value: "vamp", label: "Vamp" },
+      ];
+
+      function defaultLabelForKind(kind) {
+        const k = String(kind || "verse").toLowerCase();
+        for (let i = 0; i < PRACTICE_BLOCK_KINDS.length; i += 1) {
+          if (PRACTICE_BLOCK_KINDS[i].value === k) return PRACTICE_BLOCK_KINDS[i].label;
+        }
+        return "Verse";
+      }
+
+      function renderBlockKindSelect(currentKind) {
+        const cur = String(currentKind || "verse").toLowerCase();
+        const opts = PRACTICE_BLOCK_KINDS.map(function (item) {
+          return '<option value="' + item.value + '"' + (item.value === cur ? " selected" : "") + ">" + item.label + "</option>";
+        }).join("");
+        const extra = PRACTICE_BLOCK_KINDS.some(function (i) { return i.value === cur; })
+          ? ""
+          : ('<option value="' + esc(cur) + '" selected>' + esc(cur) + "</option>");
+        return '<select class="practice-block-kind" data-block-kind aria-label="Block type">' + extra + opts + "</select>";
+      }
+
+      function renderAddVerseButton(insertAt) {
+        return '<button type="button" class="practice-add-verse" data-add-verse data-insert-at="' + insertAt + '">+ Add verse</button>';
+      }
+
       function renderPracticeLyrics(song) {
         const blocks = Array.isArray(song.blocks) ? song.blocks : normalizeSongBlocks(song);
-        if (!blocks.length) {
+        if (!blocks.length && !state.editing) {
           return '<p class="practice-status">No lyrics for this song.</p>';
         }
         if (state.editing) {
           const total = blocks.length;
-          return '<div class="practice-lyrics">' +
-            renderVoiceLegend() +
-            blocks.map(function (sec, i) {
+          let editHtml = '<div class="practice-lyrics">' + renderVoiceLegend();
+          blocks.forEach(function (sec, i) {
             const kind = esc(sec.kind || "verse");
-            const label = esc(sec.label || "Verse");
             const enabled = sec.enabled !== false;
-            return (
+            if (i > 0) editHtml += renderAddVerseButton(i);
+            editHtml += (
               '<section class="practice-lyric-block practice-lyric-block--edit practice-lyric-block--' + kind + (enabled ? "" : " is-off") + '" data-block-index="' + i + '">' +
                 '<div class="practice-lyric-block__toolbar">' +
                   '<button type="button" class="practice-block-drag" data-block-drag title="Drag to reorder" aria-label="Drag to reorder">' +
                     '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="1.5"/><circle cx="15" cy="7" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17" r="1.5"/><circle cx="15" cy="17" r="1.5"/></svg>' +
                   '</button>' +
-                  '<p class="practice-lyric-block__label">' + label + '</p>' +
+                  renderBlockKindSelect(sec.kind || "verse") +
                   '<div class="practice-block-actions">' +
                     '<button type="button" class="practice-block-btn" data-block-move="up" title="Move up" aria-label="Move up"' + (i === 0 ? " disabled" : "") + '>' +
                       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>' +
@@ -2747,9 +2845,9 @@
                 renderEditLineRows(sec, enabled) +
               '</section>'
             );
-          }).join("") +
-            '<button type="button" class="practice-add-verse" data-add-verse>+ Add verse</button>' +
-          '</div>';
+          });
+          editHtml += renderAddVerseButton(total) + '</div>';
+          return editHtml;
         }
         const visible = blocks.filter(function (b) { return b.enabled !== false; });
         if (!visible.length) {
@@ -2777,6 +2875,10 @@
           if (!song.blocks[i]) return;
           const enabledEl = el.querySelector("[data-block-enabled]");
           song.blocks[i].enabled = !!(enabledEl && enabledEl.checked);
+          const kindEl = el.querySelector("[data-block-kind]");
+          if (kindEl) {
+            song.blocks[i].kind = String(kindEl.value || "verse").trim() || "verse";
+          }
           const lineInputs = el.querySelectorAll("[data-line-text]");
           if (lineInputs.length) {
             const lines = [];
@@ -2966,24 +3068,39 @@
           }
         });
 
-        const addVerseBtn = root.querySelector("[data-add-verse]");
-        if (addVerseBtn) {
+        root.querySelectorAll("[data-block-kind]").forEach(function (sel) {
+          sel.addEventListener("change", function () {
+            const blockEl = sel.closest("[data-block-index]");
+            const idx = blockEl ? Number(blockEl.getAttribute("data-block-index")) : -1;
+            const nextKind = String(sel.value || "verse").trim() || "verse";
+            applyBlockMutation(function (blocks) {
+              if (!blocks[idx]) return;
+              blocks[idx].kind = nextKind;
+              blocks[idx].label = defaultLabelForKind(nextKind);
+            });
+          });
+        });
+
+        root.querySelectorAll("[data-add-verse]").forEach(function (addVerseBtn) {
           addVerseBtn.addEventListener("click", function () {
+            const insertAt = Number(addVerseBtn.getAttribute("data-insert-at"));
             applyBlockMutation(function (blocks) {
               const verseCount = blocks.filter(function (b) {
                 return String((b && b.kind) || "verse").toLowerCase() === "verse";
               }).length;
-              blocks.push({
+              const neu = {
                 id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
                 kind: "verse",
                 label: "Verse " + (verseCount + 1),
                 body: "\n\n\n",
                 enabled: true,
                 voices: ["", "", "", ""],
-              });
+              };
+              const at = Number.isFinite(insertAt) ? Math.max(0, Math.min(blocks.length, insertAt)) : blocks.length;
+              blocks.splice(at, 0, neu);
             });
           });
-        }
+        });
       }
 
       function applyPracticePayload(data, opts) {
@@ -3002,6 +3119,7 @@
           parish_name: data.parish_name || "",
           mass_date: data.mass_date || "",
           celebrant: data.celebrant || "",
+          leaflet_url: data.leaflet_url || "",
         };
         if (opts.resetDirty) setDirty(false);
         if (opts.exitEditing) state.editing = false;
@@ -3021,8 +3139,7 @@
           if (leadAction) leadAction.hidden = true;
         if (libraryAction) libraryAction.hidden = true;
           if (leaderModeBtn) leaderModeBtn.hidden = true;
-          if (leadNote) leadNote.hidden = true;
-          setPracticeChromeReady(false);
+                    setPracticeChromeReady(false);
           root.innerHTML = '<p class="practice-status error">No songs in this practice link.</p>';
           return;
         }
@@ -3036,10 +3153,14 @@
         document.getElementById("practice-sub").textContent = bits.join(" · ");
         top.hidden = false;
         setPracticeChromeReady(true);
-        footnote.hidden = false;
-        footnote.textContent = state.isLeader
-          ? "Leader mode · only one leader can edit at a time"
-          : "Live practice lyrics · updates when your leader saves";
+        if (state.isLeader) {
+          footnote.hidden = true;
+          footnote.textContent = "";
+        } else {
+          footnote.hidden = false;
+          footnote.textContent = "Live practice lyrics · updates when your leader saves";
+        }
+        syncLeafletLink();
         syncLeadChrome();
         if (state.isLeader) startSeatHeartbeat();
         else stopSeatHeartbeat();
@@ -3344,9 +3465,9 @@
           ? (
               '<button type="button" class="practice-yt-play' + (ytPlaying ? " is-on" : "") + '" id="practice-yt-play" ' +
                 'aria-pressed="' + (ytPlaying ? "true" : "false") + '" ' +
-                'aria-label="' + (ytPlaying ? "Close YouTube" : "Play YouTube") + '">' +
+                'aria-label="' + (ytPlaying ? "Close practice video" : "Play practice video") + '">' +
                 '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="8 5 19 12 8 19 8 5"/></svg>' +
-                (ytPlaying ? "Close" : "Play") +
+                (ytPlaying ? "Close practice video" : "Play practice video") +
               "</button>"
             )
           : "";
@@ -3785,8 +3906,7 @@
         if (leadAction) leadAction.hidden = true;
         if (libraryAction) libraryAction.hidden = true;
         if (leaderModeBtn) leaderModeBtn.hidden = true;
-        if (leadNote) leadNote.hidden = true;
-        setPracticeChromeReady(false);
+                setPracticeChromeReady(false);
         try {
           if (leadToken) {
             const entered = await enterLeaderSession(false);

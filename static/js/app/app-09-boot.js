@@ -1286,7 +1286,17 @@
         if (colorEl) {
           try { localStorage.setItem("lf:leafletSongColor", leafletSongColor); } catch (_e) { /* optional */ }
         }
-        closeMassGenerateReceiptModal({ confirmed: true, openSlideshow: !!openSlideshow, leafletSongColor });
+        const shareEl = $("receipt-practice-share");
+        const practiceShareToken = shareEl ? String(shareEl.value || "").trim() : "";
+        if (typeof massGenReceiptPracticeShareToken !== "undefined") {
+          massGenReceiptPracticeShareToken = practiceShareToken;
+        }
+        closeMassGenerateReceiptModal({
+          confirmed: true,
+          openSlideshow: !!openSlideshow,
+          leafletSongColor,
+          practiceShareToken,
+        });
       };
       $("mass-gen-receipt-slideshow") && $("mass-gen-receipt-slideshow").addEventListener("click", () => confirmReceipt(true));
       $("mass-gen-receipt-confirm") && $("mass-gen-receipt-confirm").addEventListener("click", () => confirmReceipt(false));

@@ -22289,6 +22289,21 @@
     .mass-gen-receipt__block:last-of-type {
       margin-bottom: 0;
     }
+
+    .mass-gen-receipt__attach {
+      display: grid;
+      gap: 8px;
+    }
+    .mass-gen-receipt__attach-hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .mass-gen-receipt__attach select.mass-gen-receipt__edit {
+      width: 100%;
+      max-width: 100%;
+    }
+
     .mass-gen-receipt__block-label {
       margin: 0 0 8px;
       font-size: 0.7rem;

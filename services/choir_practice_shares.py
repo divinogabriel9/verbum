@@ -214,6 +214,7 @@ def _public_share_summary(row: dict[str, Any], *, include_songs: bool = True) ->
         "mass_title": str(row.get("mass_title") or "").strip(),
         "parish_name": str(row.get("parish_name") or "").strip(),
         "celebrant": str(row.get("celebrant") or "").strip(),
+        "leaflet_url": str(row.get("leaflet_url") or "").strip(),
         "expires_at": row.get("expires_at"),
         "created_at": row.get("created_at"),
         "song_count": len(songs),
@@ -550,6 +551,7 @@ def _shape_public(row: dict[str, Any], *, access_granted: bool, can_edit: bool =
         "mass_title": str(row.get("mass_title") or "").strip(),
         "parish_name": str(row.get("parish_name") or "").strip(),
         "celebrant": str(row.get("celebrant") or "").strip(),
+        "leaflet_url": str(row.get("leaflet_url") or "").strip(),
         "expires_at": row.get("expires_at"),
         "songs": public_songs,
     }
@@ -603,6 +605,7 @@ def create_practice_share(
     songs: list[dict[str, Any]],
     ttl_days: int = 0,
     optional_pin: Optional[str] = None,
+    leaflet_url: str = "",
 ) -> dict[str, Any]:
     date_str = (mass_date or "").strip()
     try:
@@ -635,6 +638,7 @@ def create_practice_share(
         "optional_pin": pin_stored,
         "leader_pin": leader_stored,
         "expires_at": expires_at,
+        "leaflet_url": (leaflet_url or "").strip()[:2000],
     }
 
     if supabase_enabled():
@@ -646,17 +650,29 @@ def create_practice_share(
             else:
                 raise RuntimeError("Practice share create did not persist.")
         except Exception as exc:
-            # Older DBs without leader_pin: insert choir fields only, keep leader hash locally.
-            if "leader_pin" in str(exc) and _supabase_unavailable(exc) is False:
+            # Older DBs: drop unknown columns and retry.
+            err = str(exc)
+            drop: list[str] = []
+            if "leaflet_url" in err:
+                drop.append("leaflet_url")
+            if "leader_pin" in err:
+                drop.append("leader_pin")
+            if drop and _supabase_unavailable(exc) is False:
                 try:
-                    slim = {k: v for k, v in payload.items() if k != "leader_pin"}
+                    slim = {k: v for k, v in payload.items() if k not in drop}
                     result = _service_client().table("choir_practice_shares").insert(slim).execute()
                     rows = result.data or []
                     if not rows:
                         raise RuntimeError("Practice share create did not persist.") from exc
                     row = dict(rows[0])
-                    row["leader_pin"] = leader_stored
-                    logger.warning("choir_practice_shares missing leader_pin column; stored hash locally only")
+                    if "leader_pin" in drop:
+                        row["leader_pin"] = leader_stored
+                    if "leaflet_url" in drop:
+                        row["leaflet_url"] = payload.get("leaflet_url") or ""
+                    logger.warning(
+                        "choir_practice_shares missing columns %s; stored locally/extra fields only",
+                        ",".join(drop),
+                    )
                 except Exception as inner:
                     if not _supabase_unavailable(inner):
                         raise
@@ -721,6 +737,7 @@ def create_practice_share(
         "leader_pin": leader_plain,
         "mass_date": parsed_date.isoformat(),
         "mass_title": (mass_title or "").strip(),
+        "leaflet_url": str(row.get("leaflet_url") or payload.get("leaflet_url") or "").strip(),
         "status": "active",
         "seconds_remaining": _seconds_remaining({**row, "expires_at": row.get("expires_at") or expires_at}),
         "songs": _song_title_summaries({**row, "song_snapshot": normalized}),
@@ -1278,8 +1295,9 @@ def update_practice_share_meta(
     celebrant: Optional[str] = None,
     mass_date: Optional[str] = None,
     mass_title: Optional[str] = None,
+    leaflet_url: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Leader edit of church / priest / date / title on a practice share."""
+    """Leader/creator edit of church / priest / date / title / leaflet on a practice share."""
     tok = (token or "").strip()
     row = get_practice_share_by_token(tok)
     if not row:
@@ -1292,6 +1310,8 @@ def update_practice_share_meta(
         update_payload["celebrant"] = str(celebrant or "").strip()[:240]
     if mass_title is not None:
         update_payload["mass_title"] = str(mass_title or "").strip()[:240]
+    if leaflet_url is not None:
+        update_payload["leaflet_url"] = str(leaflet_url or "").strip()[:2000]
     if mass_date is not None:
         date_str = str(mass_date or "").strip()
         if date_str:
@@ -1311,9 +1331,22 @@ def update_practice_share_meta(
                 "token", tok
             ).execute()
         except Exception as exc:
-            if not _supabase_unavailable(exc):
+            if "leaflet_url" in str(exc) and "leaflet_url" in update_payload and _supabase_unavailable(exc) is False:
+                try:
+                    slim = {k: v for k, v in update_payload.items() if k != "leaflet_url"}
+                    if slim:
+                        _service_client().table("choir_practice_shares").update(slim).eq(
+                            "token", tok
+                        ).execute()
+                    logger.warning("choir_practice_shares missing leaflet_url column; storing locally only")
+                except Exception as inner:
+                    if not _supabase_unavailable(inner):
+                        raise
+                    logger.warning("choir_practice_shares meta update failed; using local (%s)", inner)
+            elif not _supabase_unavailable(exc):
                 raise
-            logger.warning("choir_practice_shares meta update failed; using local (%s)", exc)
+            else:
+                logger.warning("choir_practice_shares meta update failed; using local (%s)", exc)
             rows = _read_local_rows()
             for item in rows:
                 if str(item.get("token") or "") == tok:
@@ -1335,6 +1368,33 @@ def update_practice_share_meta(
     invalidate_practice_cache(tok)
     fresh = get_practice_share_by_token(tok) or {**row, **update_payload}
     return _shape_public(fresh, access_granted=True, can_edit=True)
+
+
+
+def attach_practice_leaflet(
+    token: str,
+    *,
+    leaflet_url: str,
+    actor_user_id: str,
+) -> dict[str, Any]:
+    """Creator-only: attach (or replace) an A4 Mass leaflet URL on an active practice share."""
+    tok = (token or "").strip()
+    uid = (actor_user_id or "").strip()
+    url = (leaflet_url or "").strip()
+    if not tok or not uid:
+        return {"ok": False, "error": "token and user are required."}
+    if not url:
+        return {"ok": False, "error": "leaflet_url is required."}
+    if len(url) > 2000:
+        return {"ok": False, "error": "leaflet_url is too long."}
+    row = get_practice_share_by_token(tok)
+    if not row:
+        return {"ok": False, "error": "This practice link is invalid or has expired."}
+    if str(row.get("created_by") or "").strip() != uid:
+        return {"ok": False, "error": "Only the creator can attach a leaflet to this share."}
+    if _share_status(row) != "active":
+        return {"ok": False, "error": "Only active practice shares can receive a leaflet."}
+    return update_practice_share_meta(tok, leaflet_url=url)
 
 
 def reset_practice_leader_pin(
