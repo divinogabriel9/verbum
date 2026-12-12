@@ -4973,7 +4973,7 @@
         if (hit) return hit;
       }
       const prefer = String(section || "").trim().toLowerCase();
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       const ordered = prefer && secs.indexOf(prefer) >= 0
         ? [prefer].concat(secs.filter((s) => s !== prefer))
         : secs;
@@ -5096,7 +5096,7 @@
       const id = String(songId || "").trim();
       if (!id) return;
       const prefer = String(section || "").trim().toLowerCase();
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       const targets = prefer && secs.indexOf(prefer) >= 0 ? [prefer] : secs;
       const ref = audioRef ? normalizeComposerMediaRef(audioRef) : null;
       if (typeof songCatalogData !== "undefined" && songCatalogData) {
@@ -5153,7 +5153,7 @@
       const id = String(songId || "").trim();
       if (!id) return;
       const prefer = String(section || "").trim().toLowerCase();
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       const targets = prefer && secs.indexOf(prefer) >= 0 ? [prefer] : secs;
       const ref = previewRef ? normalizeAudioPreviewRef(previewRef) : null;
       if (typeof songCatalogData !== "undefined" && songCatalogData) {
@@ -5208,7 +5208,7 @@
       const id = String(songId || "").trim();
       if (!id) return;
       const prefer = String(section || "").trim().toLowerCase();
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       const targets = prefer && secs.indexOf(prefer) >= 0 ? [prefer] : secs;
       const ref = videoRef ? normalizeComposerMediaRef(videoRef) : null;
       if (typeof songCatalogData !== "undefined" && songCatalogData) {
@@ -9076,6 +9076,7 @@
       // over songs the user already saved (that was swapping picks on resume).
       if (savedSongs) selectedLyricsSongs = Object.assign({}, savedSongs);
       if (savedSlots) lyricSongSlots = JSON.parse(JSON.stringify(savedSlots));
+      if (typeof ensurePracticePsalmSlot === "function") ensurePracticePsalmSlot();
       if (savedPsalmCustom) setMassBuilderFieldValue("flow-psalm-custom", savedPsalmCustom);
       else if (savedPsalmRefrain !== "" && savedPsalmRefrain != null) setMassBuilderFieldValue("flow-psalm-refrain", savedPsalmRefrain);
       if (savedPsalmCustomRef) setMassBuilderFieldValue("flow-psalm-custom-ref", savedPsalmCustomRef);
@@ -9377,7 +9378,7 @@
         const params = new URLSearchParams(window.location.search);
         const sec = (params.get("section") || "").trim().toLowerCase();
         const sid = (params.get("song") || params.get("id") || "").trim();
-        if (sec && sid && ["entrance", "offertory", "communion", "recessional", "meditation"].includes(sec)) {
+        if (sec && sid && ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"].includes(sec)) {
           loadSongCatalog().then(() => {
             loadSongIntoEditor(sec, sid, { clearSearch: false }).catch(() => {
               preloadComposerFromLatestSong().catch(() => resetComposerEditorEmpty());
@@ -12994,11 +12995,12 @@
       { key: "communion_1", label: "Communion song 1", section: "communion" },
       { key: "communion_2", label: "Communion song 2", section: "communion" },
       { key: "recessional", label: "Recessional song", section: "recessional" },
+      { key: "psalm", label: "Psalm (optional)", section: "psalms", practiceOnly: true, optional: true },
     ];
     var MASS_SONG_PLAN_MAX_SECTIONS = 10;
     var massCustomSlotSeq = 0;
-    var selectedLyricsSongs = { entrance: "", offertory: "", communion_1: "", communion_2: "", recessional: "" };
-    var songOptionsBySection = { entrance: [], offertory: [], communion: [], recessional: [], meditation: [] };
+    var selectedLyricsSongs = { entrance: "", offertory: "", communion_1: "", communion_2: "", recessional: "", psalm: "" };
+    var songOptionsBySection = { entrance: [], offertory: [], communion: [], recessional: [], meditation: [], psalms: [] };
     var flowPreviewData = null;
     var massPlanAllSongs = [];
     var massPlanSearchDebounce = null;
@@ -13057,6 +13059,7 @@
       const before = offIdx >= 0 ? nonComm.slice(0, offIdx + 1) : nonComm.filter((s) => s.key === "entrance");
       const after = offIdx >= 0 ? nonComm.slice(offIdx + 1) : nonComm.filter((s) => s.key !== "entrance");
       lyricSongSlots = before.concat(communion, after, customs);
+      ensurePracticePsalmSlot();
       if (typeof MOOD_PICK_SECTIONS !== "undefined") {
         const spec = MOOD_PICK_SECTIONS.find((s) => s.key === "communion");
         if (spec) {
@@ -13094,6 +13097,31 @@
       syncCommunionCountUi();
     }
 
+    function isPracticeOnlySlot(slot) {
+      return !!(slot && slot.practiceOnly);
+    }
+
+    function massPlanSlots() {
+      return (lyricSongSlots || []).filter((slot) => !isPracticeOnlySlot(slot));
+    }
+
+    function ensurePracticePsalmSlot() {
+      const def = {
+        key: "psalm",
+        label: "Psalm (optional)",
+        section: "psalms",
+        practiceOnly: true,
+        optional: true,
+      };
+      lyricSongSlots = (lyricSongSlots || []).filter((s) => String(s.key) !== "psalm");
+      const recIdx = lyricSongSlots.findIndex((s) => s.key === "recessional");
+      if (recIdx >= 0) lyricSongSlots.splice(recIdx + 1, 0, def);
+      else lyricSongSlots.push(def);
+      if (typeof selectedLyricsSongs === "object" && selectedLyricsSongs && selectedLyricsSongs.psalm == null) {
+        selectedLyricsSongs.psalm = "";
+      }
+    }
+
     function rebuildMassPlanSongPool() {
       const byId = new Map();
       const add = (row, section, source) => {
@@ -13117,7 +13145,7 @@
           source: String(source || ""),
         });
       };
-      const SECS = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const SECS = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       if (songCatalogData) {
         SECS.forEach((sec) => {
           (songCatalogData[sec] || []).forEach((row) => add(row, sec, "library"));
@@ -13143,7 +13171,7 @@
     function mergeSavedSongIntoLocalCatalog(result) {
       if (!result || !result.id) return;
       if (result.pending && !result.parish_original && !result.parish_version) return;
-      const SECS = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const SECS = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       if (!songCatalogData) {
         songCatalogData = {};
         SECS.forEach((sec) => { songCatalogData[sec] = []; });
@@ -13198,17 +13226,22 @@
       const options = opts || {};
       const needle = (query || "").trim().toLowerCase();
       const slotKey = String(options.slotKey || "").trim();
-      let allowMeditation = options.allowMeditation === true;
-      if (!allowMeditation && slotKey) {
-        const slotSec = String(
+      let slotSec = "";
+      if (slotKey) {
+        slotSec = String(
           (typeof SLOT_TO_HYMN_SECTION !== "undefined" && SLOT_TO_HYMN_SECTION[slotKey]) ||
           ((typeof lyricSongSlots !== "undefined" && lyricSongSlots.find((s) => s.key === slotKey)) || {}).section ||
           ""
         ).trim().toLowerCase();
-        allowMeditation = slotSec === "meditation";
       }
+      let allowMeditation = options.allowMeditation === true || slotSec === "meditation";
+      let allowPsalms = options.allowPsalms === true || slotSec === "psalms";
       return massPlanAllSongs.filter((row) => {
-        if (!allowMeditation && String(row.section || "").toLowerCase() === "meditation") return false;
+        const rowSec = String(row.section || "").toLowerCase();
+        // Psalms are practice-only — never offer them for Mass hymn slots.
+        if (rowSec === "psalms" && !allowPsalms) return false;
+        if (allowPsalms && rowSec !== "psalms") return false;
+        if (!allowMeditation && rowSec === "meditation") return false;
         if (!songMatchesPlanLangFilter(row, massSongPlanLanguage)) return false;
         if (!needle) return true;
         const blob = [row.title, row.author, row.language, row.section, row.id, row.source].join(" ").toLowerCase();
@@ -13875,6 +13908,7 @@
       communion_4: "communion",
       communion_5: "communion",
       recessional: "recessional",
+      psalm: "psalms",
     };
     var hymnTypographyBySection = {};
     var hymnLyricOverrides = {};
@@ -14761,7 +14795,11 @@
             "placeholder=\"Section name\" aria-label=\"Section name\" />"
         );
       }
-      return "<span class=\"mass-song-plan-card__part\">" + escapeHtml(massSongSlotShortLabel(slot.key, slot.label)) + "</span>";
+      const label = massSongSlotShortLabel(slot.key, slot.label);
+      const optional = slot.optional
+        ? " <span class=\"mass-song-plan-card__optional\">Optional</span>"
+        : "";
+      return "<span class=\"mass-song-plan-card__part\">" + escapeHtml(label) + optional + "</span>";
     }
 
     function massSongDeleteSectionButtonHtml(slot) {
@@ -15176,6 +15214,8 @@
         communion_5: "Communion 5",
         recessional: "Recessional",
         meditation: "Meditation",
+        psalm: "Psalm",
+        psalms: "Psalm",
       };
       const custom = (label || "").trim();
       return map[key] || custom || "section";
@@ -15187,7 +15227,11 @@
       const allowDeleteAll = !!opts.allowDeleteAll;
       const slots = Array.isArray(opts.slots) ? opts.slots : lyricSongSlots;
       return slots.map((slot, index) => (
-        "<article class=\"mass-song-plan-card mass-song-slot" + (slot.custom ? " mass-song-slot--custom" : "") + "\" data-slot-key=\"" + escapeHtml(slot.key) + "\">" +
+        "<article class=\"mass-song-plan-card mass-song-slot" +
+          (slot.custom ? " mass-song-slot--custom" : "") +
+          (slot.practiceOnly ? " mass-song-slot--practice-only" : "") +
+          (slot.optional ? " mass-song-slot--optional" : "") +
+          "\" data-slot-key=\"" + escapeHtml(slot.key) + "\">" +
           "<div class=\"mass-song-plan-card__row\">" +
             "<span class=\"mass-song-plan-card__drag\" aria-hidden=\"true\">" + MASS_SONG_PLAN_DRAG_SVG + "</span>" +
             "<span class=\"mass-song-plan-card__num\" aria-hidden=\"true\">" + (index + 1) + "</span>" +
@@ -15204,7 +15248,7 @@
                 "<span class=\"mass-song-plan-card__meta\" id=\"" + prefix + "-status-" + escapeHtml(slot.key) + "\"></span>" +
                 "<div class=\"mass-song-plan-card__actions\">" +
                   massSongPreviewButtonHtml(slot.key) +
-                  ((allowDeleteAll || slot.custom) ? massSongDeleteSectionButtonHtml(slot) : "") +
+                  (((allowDeleteAll || slot.custom) && !slot.practiceOnly) ? massSongDeleteSectionButtonHtml(slot) : "") +
                 "</div>" +
               "</div>" +
               "<div class=\"mass-song-plan-row__search mass-song-pick\">" +
@@ -15220,7 +15264,29 @@
     }
 
     function practiceShareVisibleSlots() {
+      if (typeof ensurePracticePsalmSlot === "function") ensurePracticePsalmSlot();
       return lyricSongSlots.filter((slot) => !practiceShareExcludedSlots.has(slot.key));
+    }
+
+    function renderMassSongPlan() {
+      const plan = $("mass-song-plan");
+      if (plan) {
+        if (typeof ensurePracticePsalmSlot === "function") ensurePracticePsalmSlot();
+        rebuildMassPlanSongPool();
+        const slots = typeof massPlanSlots === "function" ? massPlanSlots() : lyricSongSlots.filter((s) => !s.practiceOnly);
+        plan.innerHTML = buildMassSongPlanCardsHtml("mass-song", { slots: slots });
+        slots.forEach((slot) => {
+          updateMassSlotChip(slot.key);
+          updateMassSongPreviewButton(slot.key);
+        });
+      }
+      updateMassSongAddButton();
+      renderMassSummarySidebar();
+      renderFlowSongCount();
+      if (isPracticeShareSectionsOpen()) {
+        renderPracticeShareSongPlan({ skipMassSync: true });
+      }
+      if (typeof syncMassDefaultPins === "function") syncMassDefaultPins($("mass-song-plan"));
     }
 
     function setMassCommunionCount(next, opts) {
@@ -15346,29 +15412,11 @@
       syncCommunionCountUi();
     }
 
-    function renderMassSongPlan() {
-      const plan = $("mass-song-plan");
-      if (plan) {
-        rebuildMassPlanSongPool();
-        plan.innerHTML = buildMassSongPlanCardsHtml("mass-song");
-        lyricSongSlots.forEach((slot) => {
-          updateMassSlotChip(slot.key);
-          updateMassSongPreviewButton(slot.key);
-        });
-      }
-      updateMassSongAddButton();
-      renderMassSummarySidebar();
-      renderFlowSongCount();
-      if (isPracticeShareSectionsOpen()) {
-        renderPracticeShareSongPlan({ skipMassSync: true });
-      }
-      if (typeof syncMassDefaultPins === "function") syncMassDefaultPins($("mass-song-plan"));
-    }
-
     function renderPracticeShareSongPlan(opts) {
       opts = opts || {};
       const plan = $("practice-share-song-plan");
       if (!plan) return 0;
+      if (typeof ensurePracticePsalmSlot === "function") ensurePracticePsalmSlot();
       rebuildMassPlanSongPool();
       const slots = practiceShareVisibleSlots();
       plan.innerHTML = buildMassSongPlanCardsHtml("ps-song", {
@@ -15382,8 +15430,9 @@
       if (!opts.skipMassSync && $("mass-song-plan")) {
         const massPlan = $("mass-song-plan");
         if (massPlan && !massPlan.contains(document.activeElement)) {
-          massPlan.innerHTML = buildMassSongPlanCardsHtml("mass-song");
-          lyricSongSlots.forEach((slot) => {
+          const massSlots = typeof massPlanSlots === "function" ? massPlanSlots() : lyricSongSlots.filter((s) => !s.practiceOnly);
+          massPlan.innerHTML = buildMassSongPlanCardsHtml("mass-song", { slots: massSlots });
+          massSlots.forEach((slot) => {
             updateMassSlotChip(slot.key);
             updateMassSongPreviewButton(slot.key);
           });
@@ -17324,8 +17373,8 @@
 
     function pickMoodSongsForSection(section, moodKey, count, excludeIds) {
       const sec = String(section || "").trim().toLowerCase();
-      // Never auto-suggest Meditation catalog songs for Mass music picks.
-      if (sec === "meditation") return [];
+      // Never auto-suggest Meditation or Psalms catalog songs for Mass music picks.
+      if (sec === "meditation" || sec === "psalms") return [];
       const rows = (songCatalogData && songCatalogData[sec]) || [];
       if (!rows.length) return [];
       const exclude = excludeIds || new Set();
@@ -17379,7 +17428,7 @@
 
     function pickRandomSongsForSection(section, count, excludeIds) {
       const sec = String(section || "").trim().toLowerCase();
-      if (sec === "meditation") return [];
+      if (sec === "meditation" || sec === "psalms") return [];
       const rows = (songCatalogData && songCatalogData[sec]) || [];
       if (!rows.length) return [];
       const exclude = excludeIds || new Set();
@@ -17689,7 +17738,7 @@
       const sel = $("lyrics-save-section");
       if (!sel) return;
       const sec = String(value || "").trim().toLowerCase();
-      const options = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const options = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       if (options.includes(sec)) sel.value = sec;
       else sel.value = "";
       syncVerbumSelectTrigger(sel);
@@ -17883,7 +17932,10 @@
           refreshVerbumSelect(langSel);
         }
       }
-      const total = lyricSongSlots.length;
+      const planSlots = typeof massPlanSlots === "function"
+        ? massPlanSlots()
+        : lyricSongSlots.filter((s) => !s.practiceOnly);
+      const total = planSlots.length;
       if (totalEl) totalEl.textContent = String(total);
       const n = selectedLyricsSongCount();
       if (progress) {
@@ -18265,6 +18317,7 @@
           if (!slot) return;
           const name = massSongSlotShortLabel(slot.key, slot.label) || (slot.label || "").trim() || "this section";
           if (root.id === "practice-share-song-plan") {
+            if (slot.practiceOnly) return;
             if (!window.confirm("Remove \"" + name + "\" from this share?")) return;
             if (slot.custom) {
               lyricSongSlots = lyricSongSlots.filter((s) => s.key !== key);
@@ -18369,7 +18422,10 @@
     bindMassCommunionCountUi();
 
     function selectedLyricsSongCount() {
-      return lyricSongSlots.filter((slot) => !!(selectedLyricsSongs[slot.key] || "")).length;
+      const slots = typeof massPlanSlots === "function"
+        ? massPlanSlots()
+        : lyricSongSlots.filter((s) => !s.practiceOnly);
+      return slots.filter((slot) => !!(selectedLyricsSongs[slot.key] || "")).length;
     }
 
     function renderFlowSongCount() {
@@ -27755,7 +27811,7 @@
       const q = query.trim().toLowerCase();
       if (q.length < 2) return [];
       const hits = [];
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       secs.forEach((sec) => {
         (songCatalogData[sec] || []).forEach((row) => {
           if (hits.length >= limit) return;
@@ -29447,8 +29503,10 @@
     ];
 
     function catalogSectionForSlot(slotKey) {
-      if (/^communion_\d+$/.test(String(slotKey || ""))) return "communion";
-      return slotKey;
+      const key = String(slotKey || "");
+      if (/^communion_\d+$/.test(key)) return "communion";
+      if (key === "psalm") return "psalms";
+      return key;
     }
 
     function catalogSongTitle(section, id) {
@@ -34023,12 +34081,10 @@
         massGenReceiptPracticeShares = [];
       }
       const date = String(massDate || "").trim();
-      if (!String(massGenReceiptPracticeShareToken || "").trim()) {
-        const active = massGenReceiptPracticeShares.filter(isPracticeShareActiveForReceipt);
-        let match = date
-          ? active.find((s) => String(s.mass_date || "").trim() === date)
-          : null;
-        if (!match && active.length === 1) match = active[0];
+      if (!String(massGenReceiptPracticeShareToken || "").trim() && date) {
+        const match = massGenReceiptPracticeShares.find((s) =>
+          isPracticeShareActiveForReceipt(s) && String(s.mass_date || "").trim() === date
+        );
         if (match) massGenReceiptPracticeShareToken = String(match.token || "");
       }
     }
@@ -34038,38 +34094,17 @@
       const url = String(leafletUrl || "").trim();
       if (!tok || !url) return false;
       try {
-        // Quiet fetch: optional attach must not force a sign-in redirect on 401.
-        if (window.VerbumAuth && window.VerbumAuth.waitUntilReady) {
-          await window.VerbumAuth.waitUntilReady();
-        }
-        const headers = { "Content-Type": "application/json" };
-        if (window.VerbumAuth && window.VerbumAuth.getAuthHeaders) {
-          Object.assign(headers, await window.VerbumAuth.getAuthHeaders());
-        }
-        if (typeof practiceDeviceHeaders === "function") {
-          Object.assign(headers, practiceDeviceHeaders());
-        }
-        const res = await fetch("/api/practice/" + encodeURIComponent(tok) + "/attach-leaflet", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ leaflet_url: url }),
+        await postJSON("/api/practice/" + encodeURIComponent(tok) + "/attach-leaflet", {
+          leaflet_url: url,
         });
-        if (!res.ok) {
-          // Auth/session issues are non-fatal — leaflet URL is already in localStorage.
-          if (res.status !== 401 && res.status !== 403 && typeof notify === "function") {
-            const data = await res.json().catch(() => ({}));
-            notify(
-              sanitizePublicError(data.detail || data.error || "Could not attach leaflet to practice share."),
-              "warn"
-            );
-          }
-          return false;
-        }
         if (typeof rememberPracticeLeafletUrl === "function") {
           rememberPracticeLeafletUrl(($("mass-date") && $("mass-date").value) || "", url);
         }
         return true;
-      } catch (_err) {
+      } catch (err) {
+        if (typeof notify === "function") {
+          notify(err.message || "Could not attach leaflet to practice share.", "warn");
+        }
         return false;
       }
     }
@@ -34275,7 +34310,10 @@
       const posterOpts = readOpenAiPosterSettings();
       const useAiPoster = o.include_ai != null ? !!o.include_ai : posterOpts.useAi;
       rebuildMassPlanSongPool();
-      const songs = lyricSongSlots.map((slot) => {
+      const receiptSlots = typeof massPlanSlots === "function"
+        ? massPlanSlots()
+        : lyricSongSlots.filter((s) => !s.practiceOnly);
+      const songs = receiptSlots.map((slot) => {
         const id = (selectedLyricsSongs[slot.key] || "").trim();
         const row = id ? massPlanAllSongs.find((s) => String(s.id) === String(id)) : null;
         const sec = (SLOT_TO_HYMN_SECTION[slot.key] || slot.key).toLowerCase();
@@ -34328,9 +34366,10 @@
           if (!songMatchesPlanLangFilter(row, massSongPlanLanguage)) return false;
           const rowSec = String(row.section || "").toLowerCase();
           const sec = String(song.section || "").toLowerCase();
-          // Never offer Meditation catalog songs for non-meditation Mass slots.
+          // Never offer Meditation/Psalms catalog songs for Mass hymn slots.
           if (rowSec === "meditation" && sec !== "meditation") return false;
-          if (!sec) return rowSec !== "meditation";
+          if (rowSec === "psalms" && sec !== "psalms") return false;
+          if (!sec) return rowSec !== "meditation" && rowSec !== "psalms";
           return rowSec === sec || (sec === "communion" && rowSec === "communion");
         }).slice(0, 80);
         const options = candidates.map((row) =>
@@ -36182,32 +36221,12 @@
           leaflet_url: data.leaflet_url,
         });
         if (data.leaflet_url && date) {
-          if (typeof rememberPracticeLeafletUrl === "function") {
-            rememberPracticeLeafletUrl(date, data.leaflet_url);
-          } else {
-            try { localStorage.setItem("lf-practice-leaflet:" + String(date).trim(), String(data.leaflet_url).trim()); } catch (_e) { /* ignore */ }
-          }
+          try { localStorage.setItem("lf-practice-leaflet:" + String(date).trim(), String(data.leaflet_url).trim()); } catch (_e) { /* ignore */ }
         }
-        if (data.leaflet_url && typeof attachLeafletToPracticeShare === "function") {
-          let attachTok = String(o.practiceShareToken || "").trim();
-          if (!attachTok) {
-            try {
-              const shares = typeof fetchRecentPracticeShares === "function"
-                ? await fetchRecentPracticeShares()
-                : [];
-              const active = (Array.isArray(shares) ? shares : []).filter(isPracticeShareActiveForReceipt);
-              const sameDate = date
-                ? active.filter((s) => String(s.mass_date || "").trim() === String(date).trim())
-                : [];
-              if (sameDate.length === 1) attachTok = String(sameDate[0].token || "").trim();
-              else if (active.length === 1) attachTok = String(active[0].token || "").trim();
-            } catch (_e) { /* optional */ }
-          }
-          if (attachTok) {
-            const attached = await attachLeafletToPracticeShare(attachTok, data.leaflet_url);
-            if (attached && typeof notify === "function") {
-              notify("Leaflet attached to choir practice share.", "ok");
-            }
+        if (data.leaflet_url && o.practiceShareToken && typeof attachLeafletToPracticeShare === "function") {
+          const attached = await attachLeafletToPracticeShare(o.practiceShareToken, data.leaflet_url);
+          if (attached && typeof notify === "function") {
+            notify("Leaflet attached to choir practice share.", "ok");
           }
         }
         const dlMeta = { downloads: massGenerateDownloadLinks(data) };
@@ -36298,8 +36317,6 @@
         }
       }
     }
-    window.runFullMassGenerate = runFullMassGenerate;
-    window.setFlowStatus = setFlowStatus;
 
     function updatePosterLivePreview() {
       const frame = $("poster-live-preview");
@@ -37265,6 +37282,7 @@
       { key: "communion", label: "Communion" },
       { key: "recessional", label: "Recessional" },
       { key: "meditation", label: "Meditation" },
+      { key: "psalms", label: "Psalms" },
     ];
     var songCatalogData = null;
     var songCatalogFilter = "";
@@ -37284,7 +37302,7 @@
     var SONG_DETAIL_SS_PREFIX = "verbumSong:"; // legacy — no longer persisted
     var songDetailPrefetchTimer = null;
     var lyricsAnalyzeFrame = 0;
-    var songCatalogExpanded = { entrance: false, offertory: false, communion: false, recessional: false, meditation: false };
+    var songCatalogExpanded = { entrance: false, offertory: false, communion: false, recessional: false, meditation: false, psalms: false };
     var songCatalogSelected = new Map(); // key: section\0id → { section, id, title }
     var songCatalogSelectMode = false;
     var songCatalogLangStatsCollapseTimer = 0;

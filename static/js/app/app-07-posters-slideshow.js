@@ -462,7 +462,7 @@
       const q = query.trim().toLowerCase();
       if (q.length < 2) return [];
       const hits = [];
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       secs.forEach((sec) => {
         (songCatalogData[sec] || []).forEach((row) => {
           if (hits.length >= limit) return;
@@ -2154,8 +2154,10 @@
     ];
 
     function catalogSectionForSlot(slotKey) {
-      if (/^communion_\d+$/.test(String(slotKey || ""))) return "communion";
-      return slotKey;
+      const key = String(slotKey || "");
+      if (/^communion_\d+$/.test(key)) return "communion";
+      if (key === "psalm") return "psalms";
+      return key;
     }
 
     function catalogSongTitle(section, id) {
@@ -6959,7 +6961,10 @@
       const posterOpts = readOpenAiPosterSettings();
       const useAiPoster = o.include_ai != null ? !!o.include_ai : posterOpts.useAi;
       rebuildMassPlanSongPool();
-      const songs = lyricSongSlots.map((slot) => {
+      const receiptSlots = typeof massPlanSlots === "function"
+        ? massPlanSlots()
+        : lyricSongSlots.filter((s) => !s.practiceOnly);
+      const songs = receiptSlots.map((slot) => {
         const id = (selectedLyricsSongs[slot.key] || "").trim();
         const row = id ? massPlanAllSongs.find((s) => String(s.id) === String(id)) : null;
         const sec = (SLOT_TO_HYMN_SECTION[slot.key] || slot.key).toLowerCase();
@@ -7012,9 +7017,10 @@
           if (!songMatchesPlanLangFilter(row, massSongPlanLanguage)) return false;
           const rowSec = String(row.section || "").toLowerCase();
           const sec = String(song.section || "").toLowerCase();
-          // Never offer Meditation catalog songs for non-meditation Mass slots.
+          // Never offer Meditation/Psalms catalog songs for Mass hymn slots.
           if (rowSec === "meditation" && sec !== "meditation") return false;
-          if (!sec) return rowSec !== "meditation";
+          if (rowSec === "psalms" && sec !== "psalms") return false;
+          if (!sec) return rowSec !== "meditation" && rowSec !== "psalms";
           return rowSec === sec || (sec === "communion" && rowSec === "communion");
         }).slice(0, 80);
         const options = candidates.map((row) =>

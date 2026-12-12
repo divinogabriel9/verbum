@@ -4976,8 +4976,12 @@ def api_practice_share(
 
 
 def _practice_leaflet_filename(row: dict[str, Any]) -> str:
-    """Extract the leaflet PDF basename from a share's stored leaflet_url."""
+    """Extract the leaflet PDF basename from a share's stored leaflet_url / meta."""
     from urllib.parse import unquote, urlparse
+
+    stored_name = Path(str(row.get("leaflet_filename") or "").strip()).name
+    if stored_name.lower().endswith(".pdf"):
+        return stored_name
 
     raw = str(row.get("leaflet_url") or "").strip()
     if not raw:
@@ -4988,6 +4992,28 @@ def _practice_leaflet_filename(row: dict[str, Any]) -> str:
     if marker in path:
         name = path.split(marker, 1)[1].strip("/")
     elif path.rstrip("/").endswith("/leaflet"):
+        # Proxy URL only — resolve durable filename from Storage meta / folder listing.
+        tok = str(row.get("token") or "").strip()
+        if tok:
+            try:
+                from services.choir_practice_shares import load_practice_leaflet_meta
+
+                meta = load_practice_leaflet_meta(tok)
+                meta_name = Path(str(meta.get("leaflet_filename") or "").strip()).name
+                if meta_name.lower().endswith(".pdf"):
+                    return meta_name
+            except Exception:
+                pass
+            try:
+                from services.storage_assets import list_shared_folder_names, parish_storage_ready
+
+                if parish_storage_ready():
+                    names = list_shared_folder_names(folder=f"practice-leaflets/{tok}")
+                    pdfs = sorted(n for n in names if n.lower().endswith(".pdf"))
+                    if pdfs:
+                        return pdfs[-1]
+            except Exception:
+                pass
         raise HTTPException(status_code=404, detail="No leaflet attached to this practice share.")
     else:
         name = Path(path).name
@@ -5364,7 +5390,15 @@ def api_attach_practice_leaflet(
         raise HTTPException(status_code=status, detail=detail)
     # Copy PDF into durable storage while the ephemeral outputs/ file still exists.
     try:
+        from services.choir_practice_shares import save_practice_leaflet_meta
+
         filename = _practice_leaflet_filename({**result, "leaflet_url": body.leaflet_url})
+        save_practice_leaflet_meta(
+            tok,
+            leaflet_url=body.leaflet_url,
+            leaflet_filename=filename,
+            leaflet_enabled=True,
+        )
         local = _OUTPUT_DIR / filename
         if local.is_file():
             _persist_practice_leaflet_to_storage(
@@ -6683,6 +6717,8 @@ def api_demo_generate(body: DemoGenerateBody, request: Request) -> Any:
     if song_map:
         song_map.pop("extra_sections", None)
         song_map.pop("meditation", None)
+        song_map.pop("psalms", None)
+        song_map.pop("psalm", None)
 
     include_ai = False
     ai_style = "cinematic"
@@ -6963,7 +6999,7 @@ def api_refresh_songs(
     _session: Optional[AuthSession] = Depends(require_superadmin),
 ) -> dict[str, Any]:
     sec = body.section.strip().lower()
-    if sec not in {"entrance", "offertory", "communion", "recessional", "meditation"}:
+    if sec not in {"entrance", "offertory", "communion", "recessional", "meditation", "psalms"}:
         raise HTTPException(status_code=400, detail="Invalid section.")
     songs = refresh_song_section(
         date=body.date.strip(),

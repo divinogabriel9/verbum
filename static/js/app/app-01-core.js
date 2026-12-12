@@ -4973,7 +4973,7 @@
         if (hit) return hit;
       }
       const prefer = String(section || "").trim().toLowerCase();
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       const ordered = prefer && secs.indexOf(prefer) >= 0
         ? [prefer].concat(secs.filter((s) => s !== prefer))
         : secs;
@@ -5096,7 +5096,7 @@
       const id = String(songId || "").trim();
       if (!id) return;
       const prefer = String(section || "").trim().toLowerCase();
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       const targets = prefer && secs.indexOf(prefer) >= 0 ? [prefer] : secs;
       const ref = audioRef ? normalizeComposerMediaRef(audioRef) : null;
       if (typeof songCatalogData !== "undefined" && songCatalogData) {

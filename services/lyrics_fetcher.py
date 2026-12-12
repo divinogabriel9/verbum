@@ -147,7 +147,7 @@ def ensure_lyrics_for_song(section: str, hymn_id: str) -> bool:
     sec_store, row = find_catalog_row_by_id(hid)
     if not sec_store or not row:
         return False
-    if preferred in ("entrance", "offertory", "communion", "recessional", "meditation"):
+    if preferred in ("entrance", "offertory", "communion", "recessional", "meditation", "psalms"):
         lib = load_catalog()
         for r in lib.get(preferred, []) or []:
             if str(r.get("id") or "").strip() == hid:

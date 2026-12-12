@@ -1806,6 +1806,7 @@
       { key: "communion", label: "Communion" },
       { key: "recessional", label: "Recessional" },
       { key: "meditation", label: "Meditation" },
+      { key: "psalms", label: "Psalms" },
     ];
     var songCatalogData = null;
     var songCatalogFilter = "";
@@ -1825,7 +1826,7 @@
     var SONG_DETAIL_SS_PREFIX = "verbumSong:"; // legacy — no longer persisted
     var songDetailPrefetchTimer = null;
     var lyricsAnalyzeFrame = 0;
-    var songCatalogExpanded = { entrance: false, offertory: false, communion: false, recessional: false, meditation: false };
+    var songCatalogExpanded = { entrance: false, offertory: false, communion: false, recessional: false, meditation: false, psalms: false };
     var songCatalogSelected = new Map(); // key: section\0id → { section, id, title }
     var songCatalogSelectMode = false;
     var songCatalogLangStatsCollapseTimer = 0;

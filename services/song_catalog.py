@@ -40,6 +40,7 @@ _PART_MAP = {
     "communion": "communion",
     "recessional": "recessional",
     "meditation": "meditation",
+    "psalms": "psalms",
 }
 
 # Cache key: include_inferred_moods → (monotonic_ts, revision, payload)

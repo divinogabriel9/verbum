@@ -12133,6 +12133,23 @@
       color: var(--muted);
       letter-spacing: 0.01em;
     }
+    .mass-song-plan-card__optional {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.625rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: color-mix(in srgb, var(--muted) 12%, var(--surface-solid));
+      border: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+      vertical-align: middle;
+    }
+    .mass-song-slot--practice-only .mass-song-plan-card__part {
+      color: color-mix(in srgb, var(--accent, #a10f0d) 55%, var(--muted));
+    }
     .mass-song-plan-card__badge {
       font-size: 0.6875rem;
       font-weight: 600;

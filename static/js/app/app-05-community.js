@@ -38,8 +38,8 @@
 
     function pickMoodSongsForSection(section, moodKey, count, excludeIds) {
       const sec = String(section || "").trim().toLowerCase();
-      // Never auto-suggest Meditation catalog songs for Mass music picks.
-      if (sec === "meditation") return [];
+      // Never auto-suggest Meditation or Psalms catalog songs for Mass music picks.
+      if (sec === "meditation" || sec === "psalms") return [];
       const rows = (songCatalogData && songCatalogData[sec]) || [];
       if (!rows.length) return [];
       const exclude = excludeIds || new Set();
@@ -93,7 +93,7 @@
 
     function pickRandomSongsForSection(section, count, excludeIds) {
       const sec = String(section || "").trim().toLowerCase();
-      if (sec === "meditation") return [];
+      if (sec === "meditation" || sec === "psalms") return [];
       const rows = (songCatalogData && songCatalogData[sec]) || [];
       if (!rows.length) return [];
       const exclude = excludeIds || new Set();
@@ -403,7 +403,7 @@
       const sel = $("lyrics-save-section");
       if (!sel) return;
       const sec = String(value || "").trim().toLowerCase();
-      const options = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const options = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       if (options.includes(sec)) sel.value = sec;
       else sel.value = "";
       syncVerbumSelectTrigger(sel);
@@ -597,7 +597,10 @@
           refreshVerbumSelect(langSel);
         }
       }
-      const total = lyricSongSlots.length;
+      const planSlots = typeof massPlanSlots === "function"
+        ? massPlanSlots()
+        : lyricSongSlots.filter((s) => !s.practiceOnly);
+      const total = planSlots.length;
       if (totalEl) totalEl.textContent = String(total);
       const n = selectedLyricsSongCount();
       if (progress) {
@@ -979,6 +982,7 @@
           if (!slot) return;
           const name = massSongSlotShortLabel(slot.key, slot.label) || (slot.label || "").trim() || "this section";
           if (root.id === "practice-share-song-plan") {
+            if (slot.practiceOnly) return;
             if (!window.confirm("Remove \"" + name + "\" from this share?")) return;
             if (slot.custom) {
               lyricSongSlots = lyricSongSlots.filter((s) => s.key !== key);
@@ -1083,7 +1087,10 @@
     bindMassCommunionCountUi();
 
     function selectedLyricsSongCount() {
-      return lyricSongSlots.filter((slot) => !!(selectedLyricsSongs[slot.key] || "")).length;
+      const slots = typeof massPlanSlots === "function"
+        ? massPlanSlots()
+        : lyricSongSlots.filter((s) => !s.practiceOnly);
+      return slots.filter((slot) => !!(selectedLyricsSongs[slot.key] || "")).length;
     }
 
     function renderFlowSongCount() {

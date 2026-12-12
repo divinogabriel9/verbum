@@ -5,7 +5,7 @@ Format (Gemini-friendly)::
     ===SONG===
     TITLE: …
     AUTHOR: …
-    SECTION: entrance|offertory|communion|recessional|meditation
+    SECTION: entrance|offertory|communion|recessional|meditation|psalms
     MOODS: triumphant, solemn, mercy, journey, reverent
     LANGUAGE: English|Tagalog|Mix
     SEASONS: all  (optional)

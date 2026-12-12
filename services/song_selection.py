@@ -91,7 +91,7 @@ def _is_used(used: set[str], row: dict[str, Any]) -> bool:
 
 def _section_pool(section: str) -> list[dict[str, Any]]:
     sec = (section or "").strip().lower()
-    if sec == "meditation":
+    if sec in ("meditation", "psalms"):
         return []
     lib = load_library()
     return _filter_en_tl([x for x in (lib.get(sec) or []) if isinstance(x, dict)])
@@ -108,7 +108,7 @@ def _pick_liturgical_songs_for_section(
 ) -> list[dict[str, Any]]:
     """Pick hymns by liturgical fitness. Never prefers catalog order alone."""
     sec = (section or "").strip().lower()
-    if sec == "meditation":
+    if sec in ("meditation", "psalms"):
         return []
     rows = [r for r in _section_pool(sec) if not _is_used(used, r)]
     if not rows:

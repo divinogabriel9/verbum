@@ -102,10 +102,11 @@
       --line-highlight: transparent;
       --line-highlight-chorus: transparent;
       --theme-color: #8f3d2c;
-      --paper-rule: 28px;
-      --paper-gutter: 2.75rem;
-      --paper-text-inset: calc(var(--paper-gutter) + 0.45rem);
-      --lyrics-size: 1.05rem;
+      /* Match light/dark lyric size; keep ruled leading in sync. */
+      --lyrics-size: clamp(1.0625rem, 4.2vw, 1.1875rem);
+      --paper-rule: calc(var(--lyrics-size) * 1.7);
+      --paper-gutter: 1.15rem;
+      --paper-text-inset: calc(var(--paper-gutter) + 0.35rem);
       --lyrics-leading: var(--paper-rule);
       --paper-page: #f3e6c8;
       --paper-chrome: color-mix(in srgb, #fff8e8 72%, transparent);
@@ -137,10 +138,11 @@
       --line-highlight: transparent;
       --line-highlight-chorus: transparent;
       --theme-color: #1f1b16;
-      --paper-rule: 28px;
-      --paper-gutter: 2.75rem;
-      --paper-text-inset: calc(var(--paper-gutter) + 0.45rem);
-      --lyrics-size: 1.05rem;
+      /* Match light/dark lyric size; keep ruled leading in sync. */
+      --lyrics-size: clamp(1.0625rem, 4.2vw, 1.1875rem);
+      --paper-rule: calc(var(--lyrics-size) * 1.7);
+      --paper-gutter: 1.15rem;
+      --paper-text-inset: calc(var(--paper-gutter) + 0.35rem);
       --lyrics-leading: var(--paper-rule);
       --paper-page: #171410;
       --paper-chrome: color-mix(in srgb, #1f1b16 78%, transparent);

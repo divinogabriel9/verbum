@@ -249,6 +249,116 @@ def leaflet_enabled_for_share(row: Optional[dict[str, Any]]) -> bool:
     return _as_bool(row.get("leaflet_enabled"), default=True)
 
 
+def _leaflet_meta_rel(token: str) -> str:
+    return f"practice-leaflets/{(token or '').strip()}/meta.json"
+
+
+def _leaflet_meta_cache_key(token: str) -> str:
+    return f"practice:leaflet-meta:{(token or '').strip()}"
+
+
+def load_practice_leaflet_meta(token: str) -> dict[str, Any]:
+    """Durable leaflet fields when DB columns are missing (Render-safe via Storage)."""
+    tok = (token or "").strip()
+    if not tok:
+        return {}
+    try:
+        from services.platform_cache import cache_get_json
+
+        cached = cache_get_json(_leaflet_meta_cache_key(tok))
+        if isinstance(cached, dict):
+            return dict(cached)
+    except Exception:
+        pass
+    try:
+        from services.storage_assets import download_service_asset, parish_storage_ready
+
+        if not parish_storage_ready():
+            return {}
+        raw = download_service_asset(path=_leaflet_meta_rel(tok))
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict):
+            return {}
+        try:
+            from services.platform_cache import cache_set_json
+
+            cache_set_json(_leaflet_meta_cache_key(tok), data, ttl_s=300)
+        except Exception:
+            pass
+        return data
+    except Exception:
+        return {}
+
+
+def save_practice_leaflet_meta(
+    token: str,
+    *,
+    leaflet_url: Optional[str] = None,
+    leaflet_enabled: Optional[bool] = None,
+    leaflet_filename: Optional[str] = None,
+) -> None:
+    """Upsert durable leaflet meta JSON next to the practice PDF in Storage."""
+    tok = (token or "").strip()
+    if not tok:
+        return
+    current = load_practice_leaflet_meta(tok)
+    if leaflet_url is not None:
+        current["leaflet_url"] = str(leaflet_url or "").strip()[:2000]
+        # Prefer a real media filename when the URL is still a file path.
+        name = Path(str(leaflet_url or "").split("?", 1)[0]).name
+        if name.lower().endswith(".pdf"):
+            current["leaflet_filename"] = name
+    if leaflet_filename is not None:
+        name = Path(str(leaflet_filename or "").strip()).name
+        if name.lower().endswith(".pdf"):
+            current["leaflet_filename"] = name
+    if leaflet_enabled is not None:
+        current["leaflet_enabled"] = bool(leaflet_enabled)
+    current["updated_at"] = _now_iso()
+    try:
+        from services.storage_assets import parish_storage_ready, upload_shared_asset
+
+        if not parish_storage_ready():
+            return
+        upload_shared_asset(
+            relative_path=_leaflet_meta_rel(tok),
+            raw=json.dumps(current, ensure_ascii=False).encode("utf-8"),
+            content_type="application/json",
+            upsert=True,
+        )
+        try:
+            from services.platform_cache import cache_set_json
+
+            cache_set_json(_leaflet_meta_cache_key(tok), current, ttl_s=300)
+        except Exception:
+            pass
+    except Exception:
+        logger.warning("Could not persist practice leaflet meta token=%s", tok[:8], exc_info=True)
+
+
+def merge_practice_leaflet_meta(row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """Fill leaflet_url / leaflet_enabled / leaflet_filename from durable Storage meta."""
+    if not row:
+        return row
+    tok = str(row.get("token") or "").strip()
+    if not tok:
+        return row
+    meta = load_practice_leaflet_meta(tok)
+    if not meta:
+        return row
+    out = dict(row)
+    if not str(out.get("leaflet_url") or "").strip() and str(meta.get("leaflet_url") or "").strip():
+        out["leaflet_url"] = str(meta.get("leaflet_url") or "").strip()
+    if "leaflet_enabled" not in out and "leaflet_enabled" in meta:
+        out["leaflet_enabled"] = bool(meta.get("leaflet_enabled"))
+    elif "leaflet_enabled" in meta and out.get("leaflet_enabled") is None:
+        out["leaflet_enabled"] = bool(meta.get("leaflet_enabled"))
+    fname = str(meta.get("leaflet_filename") or "").strip()
+    if fname:
+        out["leaflet_filename"] = Path(fname).name
+    return out
+
+
 def _public_share_summary(row: dict[str, Any], *, include_songs: bool = True) -> dict[str, Any]:
     songs = _song_title_summaries(row)
     status = _share_status(row)
@@ -786,6 +896,13 @@ def create_practice_share(
         _write_local_rows(rows)
 
     out_token = str(row.get("token") or token)
+    created_leaflet = str(row.get("leaflet_url") or payload.get("leaflet_url") or "").strip()
+    if created_leaflet:
+        save_practice_leaflet_meta(
+            out_token,
+            leaflet_url=created_leaflet,
+            leaflet_enabled=True,
+        )
     invalidate_practice_cache(out_token)
     return {
         "ok": True,
@@ -796,7 +913,7 @@ def create_practice_share(
         "leader_pin": leader_plain,
         "mass_date": parsed_date.isoformat(),
         "mass_title": (mass_title or "").strip(),
-        "leaflet_url": str(row.get("leaflet_url") or payload.get("leaflet_url") or "").strip(),
+        "leaflet_url": created_leaflet,
         "status": "active",
         "seconds_remaining": _seconds_remaining({**row, "expires_at": row.get("expires_at") or expires_at}),
         "songs": _song_title_summaries({**row, "song_snapshot": normalized}),
@@ -851,6 +968,7 @@ def get_practice_share_by_token(token: str) -> Optional[dict[str, Any]]:
                 row = {**row, "leaflet_enabled": local.get("leaflet_enabled")}
             elif "leaflet_enabled" in local and local.get("leaflet_enabled") is False:
                 row = {**row, "leaflet_enabled": False}
+    row = merge_practice_leaflet_meta(row)
     if not _row_live(row):
         _cache_set_row(tok, None)
         return None
@@ -1403,7 +1521,13 @@ def update_practice_share_meta(
             ).execute()
         except Exception as exc:
             err = str(exc)
+            # PostgREST schema-cache misses often name one column; drop all optional
+            # leaflet fields so the retry succeeds and Storage meta remains source of truth.
             drop = [col for col in optional_cols if col in update_payload and col in err]
+            if not drop and any(col in update_payload for col in optional_cols) and (
+                "PGRST204" in err or "schema cache" in err.lower()
+            ):
+                drop = [col for col in optional_cols if col in update_payload]
             if drop and _supabase_unavailable(exc) is False:
                 try:
                     slim = {k: v for k, v in update_payload.items() if k not in drop}
@@ -1412,7 +1536,7 @@ def update_practice_share_meta(
                             "token", tok
                         ).execute()
                     logger.warning(
-                        "choir_practice_shares missing columns %s; storing locally only",
+                        "choir_practice_shares missing columns %s; storing locally + storage meta",
                         ",".join(drop),
                     )
                 except Exception as inner:
@@ -1428,6 +1552,14 @@ def update_practice_share_meta(
             _upsert_local_fields(tok, update_payload, base_row=row)
     else:
         _upsert_local_fields(tok, update_payload, base_row=row)
+
+    # Durable Storage meta so A4 works on Render even when DB columns are missing.
+    if "leaflet_url" in update_payload or "leaflet_enabled" in update_payload:
+        save_practice_leaflet_meta(
+            tok,
+            leaflet_url=update_payload.get("leaflet_url"),
+            leaflet_enabled=update_payload.get("leaflet_enabled"),
+        )
 
     invalidate_practice_cache(tok)
     fresh = get_practice_share_by_token(tok) or {**row, **update_payload}

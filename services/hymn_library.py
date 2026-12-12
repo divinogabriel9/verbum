@@ -15,7 +15,7 @@ from services.hymn_catalog_store import (
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _LIBRARY_PATH = catalog_library_path()
 _WEB_CACHE_PATH = _PROJECT_ROOT / "data" / "web_hymn_cache.json"
-_SECTIONS = ("entrance", "offertory", "communion", "recessional", "meditation")
+_SECTIONS = ("entrance", "offertory", "communion", "recessional", "meditation", "psalms")
 
 _EMPTY_LIBRARY: dict[str, list[dict[str, Any]]] = {k: [] for k in _SECTIONS}
 
@@ -143,8 +143,9 @@ def recommend_sections(
             if len(picked) >= cap:
                 break
         out[section] = picked
-    # Meditation stays in the catalog for explicit slots; never auto-suggest it.
+    # Meditation / Psalms stay in the catalog for explicit slots; never auto-suggest them.
     out["meditation"] = []
+    out["psalms"] = []
     return out
 
 
@@ -160,9 +161,9 @@ def section_candidates(
     from services.liturgical_song_fit import rank_songs_for_liturgy
 
     sec = (section or "").strip().lower()
-    if sec not in ("entrance", "offertory", "communion", "recessional", "meditation"):
+    if sec not in ("entrance", "offertory", "communion", "recessional", "meditation", "psalms"):
         return []
-    if sec == "meditation":
+    if sec in ("meditation", "psalms"):
         return []
     items: list[dict[str, Any]] = [x for x in (load_library().get(sec) or []) if isinstance(x, dict)]
     mk = (mood_key or "").strip().lower() or "reverent"
@@ -204,7 +205,10 @@ def section_candidates(
 def web_cached_for_section(section: str, limit: int = 40) -> list[dict[str, Any]]:
     """Return cached web-discovered songs applicable to this section."""
     sec = (section or "").strip().lower()
-    if sec not in ("entrance", "offertory", "communion", "recessional", "meditation"):
+    if sec not in ("entrance", "offertory", "communion", "recessional", "meditation", "psalms"):
+        return []
+    # Psalms are practice-only — never surface via web hymn cache into Mass suggestions.
+    if sec == "psalms":
         return []
     if not _WEB_CACHE_PATH.is_file():
         return []

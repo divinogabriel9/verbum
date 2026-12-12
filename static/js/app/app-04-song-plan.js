@@ -561,6 +561,7 @@
       communion_4: "communion",
       communion_5: "communion",
       recessional: "recessional",
+      psalm: "psalms",
     };
     var hymnTypographyBySection = {};
     var hymnLyricOverrides = {};
@@ -1447,7 +1448,11 @@
             "placeholder=\"Section name\" aria-label=\"Section name\" />"
         );
       }
-      return "<span class=\"mass-song-plan-card__part\">" + escapeHtml(massSongSlotShortLabel(slot.key, slot.label)) + "</span>";
+      const label = massSongSlotShortLabel(slot.key, slot.label);
+      const optional = slot.optional
+        ? " <span class=\"mass-song-plan-card__optional\">Optional</span>"
+        : "";
+      return "<span class=\"mass-song-plan-card__part\">" + escapeHtml(label) + optional + "</span>";
     }
 
     function massSongDeleteSectionButtonHtml(slot) {
@@ -1862,6 +1867,8 @@
         communion_5: "Communion 5",
         recessional: "Recessional",
         meditation: "Meditation",
+        psalm: "Psalm",
+        psalms: "Psalm",
       };
       const custom = (label || "").trim();
       return map[key] || custom || "section";
@@ -1873,7 +1880,11 @@
       const allowDeleteAll = !!opts.allowDeleteAll;
       const slots = Array.isArray(opts.slots) ? opts.slots : lyricSongSlots;
       return slots.map((slot, index) => (
-        "<article class=\"mass-song-plan-card mass-song-slot" + (slot.custom ? " mass-song-slot--custom" : "") + "\" data-slot-key=\"" + escapeHtml(slot.key) + "\">" +
+        "<article class=\"mass-song-plan-card mass-song-slot" +
+          (slot.custom ? " mass-song-slot--custom" : "") +
+          (slot.practiceOnly ? " mass-song-slot--practice-only" : "") +
+          (slot.optional ? " mass-song-slot--optional" : "") +
+          "\" data-slot-key=\"" + escapeHtml(slot.key) + "\">" +
           "<div class=\"mass-song-plan-card__row\">" +
             "<span class=\"mass-song-plan-card__drag\" aria-hidden=\"true\">" + MASS_SONG_PLAN_DRAG_SVG + "</span>" +
             "<span class=\"mass-song-plan-card__num\" aria-hidden=\"true\">" + (index + 1) + "</span>" +
@@ -1890,7 +1901,7 @@
                 "<span class=\"mass-song-plan-card__meta\" id=\"" + prefix + "-status-" + escapeHtml(slot.key) + "\"></span>" +
                 "<div class=\"mass-song-plan-card__actions\">" +
                   massSongPreviewButtonHtml(slot.key) +
-                  ((allowDeleteAll || slot.custom) ? massSongDeleteSectionButtonHtml(slot) : "") +
+                  (((allowDeleteAll || slot.custom) && !slot.practiceOnly) ? massSongDeleteSectionButtonHtml(slot) : "") +
                 "</div>" +
               "</div>" +
               "<div class=\"mass-song-plan-row__search mass-song-pick\">" +
@@ -1906,7 +1917,29 @@
     }
 
     function practiceShareVisibleSlots() {
+      if (typeof ensurePracticePsalmSlot === "function") ensurePracticePsalmSlot();
       return lyricSongSlots.filter((slot) => !practiceShareExcludedSlots.has(slot.key));
+    }
+
+    function renderMassSongPlan() {
+      const plan = $("mass-song-plan");
+      if (plan) {
+        if (typeof ensurePracticePsalmSlot === "function") ensurePracticePsalmSlot();
+        rebuildMassPlanSongPool();
+        const slots = typeof massPlanSlots === "function" ? massPlanSlots() : lyricSongSlots.filter((s) => !s.practiceOnly);
+        plan.innerHTML = buildMassSongPlanCardsHtml("mass-song", { slots: slots });
+        slots.forEach((slot) => {
+          updateMassSlotChip(slot.key);
+          updateMassSongPreviewButton(slot.key);
+        });
+      }
+      updateMassSongAddButton();
+      renderMassSummarySidebar();
+      renderFlowSongCount();
+      if (isPracticeShareSectionsOpen()) {
+        renderPracticeShareSongPlan({ skipMassSync: true });
+      }
+      if (typeof syncMassDefaultPins === "function") syncMassDefaultPins($("mass-song-plan"));
     }
 
     function setMassCommunionCount(next, opts) {
@@ -2032,29 +2065,11 @@
       syncCommunionCountUi();
     }
 
-    function renderMassSongPlan() {
-      const plan = $("mass-song-plan");
-      if (plan) {
-        rebuildMassPlanSongPool();
-        plan.innerHTML = buildMassSongPlanCardsHtml("mass-song");
-        lyricSongSlots.forEach((slot) => {
-          updateMassSlotChip(slot.key);
-          updateMassSongPreviewButton(slot.key);
-        });
-      }
-      updateMassSongAddButton();
-      renderMassSummarySidebar();
-      renderFlowSongCount();
-      if (isPracticeShareSectionsOpen()) {
-        renderPracticeShareSongPlan({ skipMassSync: true });
-      }
-      if (typeof syncMassDefaultPins === "function") syncMassDefaultPins($("mass-song-plan"));
-    }
-
     function renderPracticeShareSongPlan(opts) {
       opts = opts || {};
       const plan = $("practice-share-song-plan");
       if (!plan) return 0;
+      if (typeof ensurePracticePsalmSlot === "function") ensurePracticePsalmSlot();
       rebuildMassPlanSongPool();
       const slots = practiceShareVisibleSlots();
       plan.innerHTML = buildMassSongPlanCardsHtml("ps-song", {
@@ -2068,8 +2083,9 @@
       if (!opts.skipMassSync && $("mass-song-plan")) {
         const massPlan = $("mass-song-plan");
         if (massPlan && !massPlan.contains(document.activeElement)) {
-          massPlan.innerHTML = buildMassSongPlanCardsHtml("mass-song");
-          lyricSongSlots.forEach((slot) => {
+          const massSlots = typeof massPlanSlots === "function" ? massPlanSlots() : lyricSongSlots.filter((s) => !s.practiceOnly);
+          massPlan.innerHTML = buildMassSongPlanCardsHtml("mass-song", { slots: massSlots });
+          massSlots.forEach((slot) => {
             updateMassSlotChip(slot.key);
             updateMassSongPreviewButton(slot.key);
           });

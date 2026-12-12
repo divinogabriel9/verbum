@@ -178,7 +178,7 @@
         const params = new URLSearchParams(window.location.search);
         const sec = (params.get("section") || "").trim().toLowerCase();
         const sid = (params.get("song") || params.get("id") || "").trim();
-        if (sec && sid && ["entrance", "offertory", "communion", "recessional", "meditation"].includes(sec)) {
+        if (sec && sid && ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"].includes(sec)) {
           loadSongCatalog().then(() => {
             loadSongIntoEditor(sec, sid, { clearSearch: false }).catch(() => {
               preloadComposerFromLatestSong().catch(() => resetComposerEditorEmpty());
@@ -3795,11 +3795,12 @@
       { key: "communion_1", label: "Communion song 1", section: "communion" },
       { key: "communion_2", label: "Communion song 2", section: "communion" },
       { key: "recessional", label: "Recessional song", section: "recessional" },
+      { key: "psalm", label: "Psalm (optional)", section: "psalms", practiceOnly: true, optional: true },
     ];
     var MASS_SONG_PLAN_MAX_SECTIONS = 10;
     var massCustomSlotSeq = 0;
-    var selectedLyricsSongs = { entrance: "", offertory: "", communion_1: "", communion_2: "", recessional: "" };
-    var songOptionsBySection = { entrance: [], offertory: [], communion: [], recessional: [], meditation: [] };
+    var selectedLyricsSongs = { entrance: "", offertory: "", communion_1: "", communion_2: "", recessional: "", psalm: "" };
+    var songOptionsBySection = { entrance: [], offertory: [], communion: [], recessional: [], meditation: [], psalms: [] };
     var flowPreviewData = null;
     var massPlanAllSongs = [];
     var massPlanSearchDebounce = null;
@@ -3858,6 +3859,7 @@
       const before = offIdx >= 0 ? nonComm.slice(0, offIdx + 1) : nonComm.filter((s) => s.key === "entrance");
       const after = offIdx >= 0 ? nonComm.slice(offIdx + 1) : nonComm.filter((s) => s.key !== "entrance");
       lyricSongSlots = before.concat(communion, after, customs);
+      ensurePracticePsalmSlot();
       if (typeof MOOD_PICK_SECTIONS !== "undefined") {
         const spec = MOOD_PICK_SECTIONS.find((s) => s.key === "communion");
         if (spec) {
@@ -3895,6 +3897,31 @@
       syncCommunionCountUi();
     }
 
+    function isPracticeOnlySlot(slot) {
+      return !!(slot && slot.practiceOnly);
+    }
+
+    function massPlanSlots() {
+      return (lyricSongSlots || []).filter((slot) => !isPracticeOnlySlot(slot));
+    }
+
+    function ensurePracticePsalmSlot() {
+      const def = {
+        key: "psalm",
+        label: "Psalm (optional)",
+        section: "psalms",
+        practiceOnly: true,
+        optional: true,
+      };
+      lyricSongSlots = (lyricSongSlots || []).filter((s) => String(s.key) !== "psalm");
+      const recIdx = lyricSongSlots.findIndex((s) => s.key === "recessional");
+      if (recIdx >= 0) lyricSongSlots.splice(recIdx + 1, 0, def);
+      else lyricSongSlots.push(def);
+      if (typeof selectedLyricsSongs === "object" && selectedLyricsSongs && selectedLyricsSongs.psalm == null) {
+        selectedLyricsSongs.psalm = "";
+      }
+    }
+
     function rebuildMassPlanSongPool() {
       const byId = new Map();
       const add = (row, section, source) => {
@@ -3918,7 +3945,7 @@
           source: String(source || ""),
         });
       };
-      const SECS = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const SECS = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       if (songCatalogData) {
         SECS.forEach((sec) => {
           (songCatalogData[sec] || []).forEach((row) => add(row, sec, "library"));
@@ -3944,7 +3971,7 @@
     function mergeSavedSongIntoLocalCatalog(result) {
       if (!result || !result.id) return;
       if (result.pending && !result.parish_original && !result.parish_version) return;
-      const SECS = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const SECS = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       if (!songCatalogData) {
         songCatalogData = {};
         SECS.forEach((sec) => { songCatalogData[sec] = []; });
@@ -3999,17 +4026,22 @@
       const options = opts || {};
       const needle = (query || "").trim().toLowerCase();
       const slotKey = String(options.slotKey || "").trim();
-      let allowMeditation = options.allowMeditation === true;
-      if (!allowMeditation && slotKey) {
-        const slotSec = String(
+      let slotSec = "";
+      if (slotKey) {
+        slotSec = String(
           (typeof SLOT_TO_HYMN_SECTION !== "undefined" && SLOT_TO_HYMN_SECTION[slotKey]) ||
           ((typeof lyricSongSlots !== "undefined" && lyricSongSlots.find((s) => s.key === slotKey)) || {}).section ||
           ""
         ).trim().toLowerCase();
-        allowMeditation = slotSec === "meditation";
       }
+      let allowMeditation = options.allowMeditation === true || slotSec === "meditation";
+      let allowPsalms = options.allowPsalms === true || slotSec === "psalms";
       return massPlanAllSongs.filter((row) => {
-        if (!allowMeditation && String(row.section || "").toLowerCase() === "meditation") return false;
+        const rowSec = String(row.section || "").toLowerCase();
+        // Psalms are practice-only — never offer them for Mass hymn slots.
+        if (rowSec === "psalms" && !allowPsalms) return false;
+        if (allowPsalms && rowSec !== "psalms") return false;
+        if (!allowMeditation && rowSec === "meditation") return false;
         if (!songMatchesPlanLangFilter(row, massSongPlanLanguage)) return false;
         if (!needle) return true;
         const blob = [row.title, row.author, row.language, row.section, row.id, row.source].join(" ").toLowerCase();

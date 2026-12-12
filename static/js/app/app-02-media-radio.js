@@ -8,7 +8,7 @@
       const id = String(songId || "").trim();
       if (!id) return;
       const prefer = String(section || "").trim().toLowerCase();
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       const targets = prefer && secs.indexOf(prefer) >= 0 ? [prefer] : secs;
       const ref = previewRef ? normalizeAudioPreviewRef(previewRef) : null;
       if (typeof songCatalogData !== "undefined" && songCatalogData) {
@@ -63,7 +63,7 @@
       const id = String(songId || "").trim();
       if (!id) return;
       const prefer = String(section || "").trim().toLowerCase();
-      const secs = ["entrance", "offertory", "communion", "recessional", "meditation"];
+      const secs = ["entrance", "offertory", "communion", "recessional", "meditation", "psalms"];
       const targets = prefer && secs.indexOf(prefer) >= 0 ? [prefer] : secs;
       const ref = videoRef ? normalizeComposerMediaRef(videoRef) : null;
       if (typeof songCatalogData !== "undefined" && songCatalogData) {
@@ -3931,6 +3931,7 @@
       // over songs the user already saved (that was swapping picks on resume).
       if (savedSongs) selectedLyricsSongs = Object.assign({}, savedSongs);
       if (savedSlots) lyricSongSlots = JSON.parse(JSON.stringify(savedSlots));
+      if (typeof ensurePracticePsalmSlot === "function") ensurePracticePsalmSlot();
       if (savedPsalmCustom) setMassBuilderFieldValue("flow-psalm-custom", savedPsalmCustom);
       else if (savedPsalmRefrain !== "" && savedPsalmRefrain != null) setMassBuilderFieldValue("flow-psalm-refrain", savedPsalmRefrain);
       if (savedPsalmCustomRef) setMassBuilderFieldValue("flow-psalm-custom-ref", savedPsalmCustomRef);

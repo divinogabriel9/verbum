@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _LIBRARY_PATH = _PROJECT_ROOT / "data" / "hymn_library.json"
 _CATALOG_KEY = "global"
-_SECTIONS = ("entrance", "offertory", "communion", "recessional", "meditation")
+_SECTIONS = ("entrance", "offertory", "communion", "recessional", "meditation", "psalms")
 
 _catalog_cache: Optional[dict[str, list[dict[str, Any]]]] = None
 _catalog_revision: str = ""
