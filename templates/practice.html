@@ -420,13 +420,12 @@
       pointer-events: none;
     }
     .practice-theme-select-wrap--float {
+      /* Keep out of the loading / PIN gate chrome — theme lives in the header once ready. */
+      display: none !important;
       position: fixed;
       top: calc(10px + var(--safe-top));
       right: 12px;
       z-index: 40;
-    }
-    body.practice-chrome-ready .practice-theme-select-wrap--float {
-      display: none;
     }
     .practice-meta-edit {
       display: grid;
@@ -565,6 +564,7 @@
     html[data-theme="dark"] .practice-theme-toggle .icon-sun { display: block; }
     html[data-theme="dark"] .practice-theme-toggle .icon-moon { display: none; }
     .practice-theme-toggle--float {
+      display: none !important;
       position: fixed;
       top: calc(10px + var(--safe-top));
       right: 12px;
@@ -573,9 +573,6 @@
     }
     html[data-theme="dark"] .practice-theme-toggle--float {
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-    }
-    body.practice-chrome-ready .practice-theme-toggle--float {
-      display: none;
     }
     .practice-top__action {
       flex: 0 0 auto;
@@ -2499,11 +2496,24 @@
       }
 
       function resolveLeafletUrl() {
-        const fromMeta = String((state.meta && state.meta.leaflet_url) || "").trim();
-        if (fromMeta) return fromMeta;
-        // Guests must not unlock a hidden leaflet from this browser's local recall.
-        if (!state.isLeader && !leafletSharingOn()) return "";
-        return recalledLeafletUrl(state.meta && state.meta.mass_date);
+        // Only trust a server-confirmed leaflet URL (file actually available).
+        return String((state.meta && state.meta.leaflet_url) || "").trim();
+      }
+
+      function clearLeafletUi(reason) {
+        if (state.meta) state.meta.leaflet_url = "";
+        try {
+          const date = String((state.meta && state.meta.mass_date) || "").trim();
+          if (date) localStorage.removeItem("lf-practice-leaflet:" + date);
+        } catch (_e) { /* ignore */ }
+        if (leafletLink) {
+          leafletLink.hidden = true;
+          leafletLink.href = "#";
+          leafletLink.classList.add("is-disabled");
+          leafletLink.setAttribute("aria-disabled", "true");
+        }
+        if (leafletSwitch) leafletSwitch.hidden = true;
+        if (reason) showSyncToast(reason);
       }
 
       function leafletSharingOn() {
@@ -2524,7 +2534,6 @@
 
       function syncLeafletLink() {
         if (!leafletLink) return;
-        // Always show once practice chrome is up so the control is discoverable.
         const chromeReady = !!(top && !top.hidden);
         if (!chromeReady) {
           leafletLink.hidden = true;
@@ -2534,8 +2543,13 @@
         const url = resolveLeafletUrl();
         const sharingOn = leafletSharingOn();
         const isLeader = !!state.isLeader;
+        // Hide A4 entirely when no leaflet PDF is available.
+        if (!url) {
+          leafletLink.hidden = true;
+          if (leafletSwitch) leafletSwitch.hidden = true;
+          return;
+        }
         if (leafletSwitch) {
-          // Leader-only A4 on/off when a leaflet exists (attached or recalled on this device).
           leafletSwitch.hidden = !(isLeader && !!url);
           leafletSwitch.classList.toggle("is-on", sharingOn);
           if (leafletEnabledInput) {
@@ -2553,16 +2567,6 @@
           return;
         }
         leafletLink.hidden = false;
-        if (!url) {
-          leafletLink.href = "#";
-          leafletLink.classList.add("is-disabled");
-          leafletLink.setAttribute("aria-disabled", "true");
-          leafletLink.title = "Generate an Offline leaflet in Mass Builder for this Mass date, then reopen this link.";
-          return;
-        }
-        if (state.meta && !String(state.meta.leaflet_url || "").trim()) {
-          state.meta.leaflet_url = url;
-        }
         leafletLink.href = practiceLeafletHref() || url;
         leafletLink.classList.remove("is-disabled");
         leafletLink.setAttribute("aria-disabled", "false");
@@ -2609,11 +2613,21 @@
         const date = String((state.meta && state.meta.mass_date) || "").trim();
         const recalled = recalledLeafletUrl(date);
         if (!date || !recalled || leafletPersistInFlight) return;
-        // API rewrites attached leaflets to /api/practice/{token}/leaflet — any value means already stored.
+        // Server already confirmed a live PDF — nothing to attach.
         if (String(serverLeafletUrl || "").trim()) return;
         if (!leadToken) return;
+        // Stale local recall of a missing file — drop it instead of advertising a dead A4 button.
+        if (!/\/api\/files\/media\/.+\.pdf(\?|$)/i.test(recalled) && !/\.pdf(\?|$)/i.test(recalled)) {
+          try { localStorage.removeItem("lf-practice-leaflet:" + date); } catch (_e) { /* ignore */ }
+          return;
+        }
         leafletPersistInFlight = true;
         try {
+          const probe = await fetch(recalled, { method: "HEAD", credentials: "same-origin", headers: practiceFetchHeaders() });
+          if (!probe.ok) {
+            try { localStorage.removeItem("lf-practice-leaflet:" + date); } catch (_e) { /* ignore */ }
+            return;
+          }
           const res = await fetch("/api/practice/" + encodeURIComponent(token) + "/lyrics", {
             method: "POST",
             credentials: "same-origin",
@@ -2621,8 +2635,14 @@
             body: JSON.stringify({ lead_token: leadToken, songs: [], leaflet_url: recalled }),
           });
           if (res.ok) {
-            if (state.meta) state.meta.leaflet_url = "/api/practice/" + encodeURIComponent(token) + "/leaflet";
-            syncLeafletLink();
+            const body = await res.json().catch(function () { return {}; });
+            const confirmed = String((body && body.leaflet_url) || "").trim();
+            if (confirmed && state.meta) {
+              state.meta.leaflet_url = confirmed;
+              syncLeafletLink();
+            } else {
+              try { localStorage.removeItem("lf-practice-leaflet:" + date); } catch (_e) { /* ignore */ }
+            }
           }
         } catch (_err) {
           /* optional persistence */
@@ -2631,36 +2651,35 @@
         }
       }
 
-      async function openPracticeLeaflet(ev) {
-        if (ev) ev.preventDefault();
-        if (!leafletLink || leafletLink.classList.contains("is-disabled")) return;
-        const proxy = practiceLeafletHref();
-        const raw = resolveLeafletUrl();
-        const tryUrls = [];
-        if (proxy) tryUrls.push(proxy);
-        if (raw && raw !== proxy) tryUrls.push(raw);
-        for (let i = 0; i < tryUrls.length; i += 1) {
-          try {
-            const res = await fetch(tryUrls[i], {
-              credentials: "same-origin",
-              headers: practiceFetchHeaders(),
-            });
-            if (!res.ok) continue;
-            const blob = await res.blob();
-            const objUrl = URL.createObjectURL(blob);
-            window.open(objUrl, "_blank", "noopener,noreferrer");
-            setTimeout(function () { try { URL.revokeObjectURL(objUrl); } catch (_e) { /* ignore */ } }, 120000);
-            return;
-          } catch (_err) {
-            /* try next */
-          }
+      function openPracticeLeaflet(ev) {
+        if (!leafletLink || leafletLink.hidden || leafletLink.classList.contains("is-disabled")) {
+          if (ev) ev.preventDefault();
+          return;
         }
-        if (proxy) window.open(proxy, "_blank", "noopener,noreferrer");
+        const proxy = practiceLeafletHref();
+        if (!proxy) {
+          if (ev) ev.preventDefault();
+          clearLeafletUi("A4 leaflet is not available");
+          return;
+        }
+        // Real navigation with target=_blank → new/external browser tab (not a blob popup).
+        leafletLink.href = proxy;
+        leafletLink.target = "_blank";
+        leafletLink.rel = "noopener noreferrer";
+        try {
+          const opened = window.open(proxy, "_blank", "noopener,noreferrer");
+          if (opened) {
+            if (ev) ev.preventDefault();
+            try { opened.opener = null; } catch (_e) { /* ignore */ }
+            return;
+          }
+        } catch (_err) {
+          /* fall through to native <a target=_blank> */
+        }
+        // If the popup was blocked, allow the anchor's default new-tab navigation.
       }
       if (leafletLink) {
-        leafletLink.addEventListener("click", function (ev) {
-          void openPracticeLeaflet(ev);
-        });
+        leafletLink.addEventListener("click", openPracticeLeaflet);
       }
 
       function stopSeatHeartbeat() {

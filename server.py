@@ -4969,10 +4969,29 @@ def api_practice_share(
         payload["active_now"] = int(count_practice_active_now(tok))
     except Exception:
         payload["active_now"] = 0
-    # Public proxy so choir guests can open the A4 leaflet without a Bearer session.
-    if str(payload.get("leaflet_url") or "").strip():
-        payload["leaflet_url"] = f"/api/practice/{tok}/leaflet"
+    row = get_practice_share_by_token(tok) or {"token": tok, "leaflet_url": payload.get("leaflet_url")}
+    _advertise_practice_leaflet(payload, token=tok, row=row)
     return JSONResponse(payload, headers=practice_no_store_headers())
+
+
+def _advertise_practice_leaflet(
+    payload: dict[str, Any],
+    *,
+    token: str,
+    row: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Expose proxy leaflet_url only when the PDF file is actually available."""
+    tok = (token or "").strip()
+    source = row or {"token": tok, "leaflet_url": payload.get("leaflet_url")}
+    if str(payload.get("leaflet_url") or source.get("leaflet_url") or "").strip() and _practice_leaflet_file_ready(
+        {**source, "token": tok}, token=tok
+    ):
+        payload["leaflet_url"] = f"/api/practice/{tok}/leaflet"
+        payload["leaflet_available"] = True
+    else:
+        payload["leaflet_url"] = ""
+        payload["leaflet_available"] = False
+    return payload
 
 
 def _practice_leaflet_filename(row: dict[str, Any]) -> str:
@@ -5064,6 +5083,38 @@ def _persist_practice_leaflet_to_storage(
         )
 
 
+def _practice_leaflet_candidate_paths(row: dict[str, Any], *, token: str, filename: str) -> list[str]:
+    candidates: list[str] = [_practice_leaflet_storage_rel(token, filename)]
+    created_by = str(row.get("created_by") or "").strip()
+    stem = _export_stem_from_leaflet_name(filename)
+    if created_by and stem:
+        candidates.append(f"{created_by}/generated/{stem}/{filename}")
+        candidates.append(f"{created_by}/generated/{filename}")
+    return candidates
+
+
+def _practice_leaflet_file_ready(row: dict[str, Any], *, token: str) -> bool:
+    """True when a leaflet PDF exists locally or in durable storage."""
+    try:
+        filename = _practice_leaflet_filename({**row, "token": token})
+    except HTTPException:
+        return False
+    local = _OUTPUT_DIR / filename
+    if local.is_file() and local.stat().st_size > 0:
+        return True
+    if not parish_storage_ready():
+        return False
+    try:
+        from services.storage_assets import shared_asset_exists
+
+        for storage_path in _practice_leaflet_candidate_paths(row, token=token, filename=filename):
+            if shared_asset_exists(relative_path=storage_path):
+                return True
+    except Exception:
+        logger.debug("practice leaflet existence check failed token=%s", token[:8], exc_info=True)
+    return False
+
+
 def _load_practice_leaflet_bytes(row: dict[str, Any], *, token: str, filename: str) -> bytes:
     """Local outputs first, then durable practice/user storage (Render-safe)."""
     local = _OUTPUT_DIR / filename
@@ -5078,13 +5129,7 @@ def _load_practice_leaflet_bytes(row: dict[str, Any], *, token: str, filename: s
             pass
 
     if parish_storage_ready():
-        candidates: list[str] = [_practice_leaflet_storage_rel(token, filename)]
-        created_by = str(row.get("created_by") or "").strip()
-        stem = _export_stem_from_leaflet_name(filename)
-        if created_by and stem:
-            candidates.append(f"{created_by}/generated/{stem}/{filename}")
-            candidates.append(f"{created_by}/generated/{filename}")
-        for storage_path in candidates:
+        for storage_path in _practice_leaflet_candidate_paths(row, token=token, filename=filename):
             try:
                 raw = download_service_asset(path=storage_path)
                 if raw:
@@ -5092,7 +5137,7 @@ def _load_practice_leaflet_bytes(row: dict[str, Any], *, token: str, filename: s
                         local.write_bytes(raw)
                     except OSError:
                         pass
-                    if storage_path != candidates[0]:
+                    if storage_path != _practice_leaflet_storage_rel(token, filename):
                         _persist_practice_leaflet_to_storage(
                             token=token, filename=filename, raw=raw
                         )
@@ -5289,6 +5334,7 @@ def api_practice_lead(
         payload["active_now"] = int(count_practice_active_now(tok))
     except Exception:
         payload["active_now"] = int(payload.get("active_now") or 0)
+    _advertise_practice_leaflet(payload, token=tok, row=row)
     return JSONResponse(payload, headers=practice_no_store_headers())
 
 
@@ -5333,7 +5379,14 @@ def api_practice_lyrics_update(
             )
         if body.leaflet_url is not None:
             try:
+                from services.choir_practice_shares import save_practice_leaflet_meta
+
                 filename = _practice_leaflet_filename({"leaflet_url": body.leaflet_url})
+                save_practice_leaflet_meta(
+                    tok,
+                    leaflet_url=body.leaflet_url,
+                    leaflet_filename=filename,
+                )
                 local = _OUTPUT_DIR / filename
                 if local.is_file():
                     _persist_practice_leaflet_to_storage(
@@ -5351,6 +5404,11 @@ def api_practice_lyrics_update(
         result = meta_result
     else:
         raise HTTPException(status_code=400, detail="Nothing to save.")
+    _advertise_practice_leaflet(
+        result,
+        token=tok,
+        row=get_practice_share_by_token(tok) or {"token": tok},
+    )
     return JSONResponse(result, headers=practice_no_store_headers())
 
 
@@ -5428,10 +5486,15 @@ def api_attach_practice_leaflet(
                     continue
     except Exception:
         logger.warning("practice leaflet durable persist after attach failed", exc_info=True)
-    return _enrich_practice_share_urls(
+    enriched = _enrich_practice_share_urls(
         request,
         result,
         device_id=practice_device_id_from_request(request),
+    )
+    return _advertise_practice_leaflet(
+        enriched,
+        token=tok,
+        row=get_practice_share_by_token(tok) or {"token": tok, **result},
     )
 
 
