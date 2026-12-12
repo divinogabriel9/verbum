@@ -822,6 +822,29 @@
         "triumphant",
         "mercy"
       ]
+    },
+    {
+      "id": "ang_panginoon_ay_darating",
+      "title": "Ang Panginoon Ay Darating",
+      "author": "",
+      "lyrics": "Chorus\nAng Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri\n\nVerse 1\nBuksan Ang Kandila Ng Buhay\nAng Liwanag Sa Paghihintay\nSa Pagdating Ni Hesus\nNawa’y Pagpalain\nIto Ang Aming Dalangin.\n\nChorus\nAng Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri\n\nOutro\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri.",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-12-09T23:07:31.274980+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-09T23:10:55.101303+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:7OGkwMmkU0M",
+        "youtube_id": "7OGkwMmkU0M",
+        "youtube_url": "https://www.youtube.com/watch?v=7OGkwMmkU0M",
+        "display_name": "YouTube"
+      },
+      "gospel_moods": [
+        "waiting"
+      ]
     }
   ],
   "offertory": [
@@ -1510,6 +1533,45 @@
       "updated_at": "2026-09-30T13:24:45.638567+00:00",
       "gospel_moods": [
         "mercy"
+      ]
+    },
+    {
+      "id": "alay_namin_now",
+      "title": "Alay Namin",
+      "author": "",
+      "lyrics": "Verse 1\nAlay Namin Sa Iyong Pagdating,\nKabutihan, Pag-asa't Mga Pusong Tapat.\nSamo Namin Ay Iyong Dinggin,\nGalak At Kapayapaan Nawa Ay Kamtin.\n\nVerse 2\nItong Alak At Tinapay, Mga Bungang Alay:\nHalo Ng Pawis At Biyaya Ng Langit.\nSa Aming Pag-ibig Sa Kapwang Kapatid,\nBubunga Ng Buhay Na Iyong Bigay.",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-12-06T04:39:07.904289+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-07T17:22:11.247738+00:00",
+      "gospel_moods": [
+        "waiting"
+      ]
+    },
+    {
+      "id": "pananabik",
+      "title": "Pananabik",
+      "author": "",
+      "lyrics": "Chorus\nPanginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\n\nVerse 1\nBuhay Naming Nalilihis\nSa Pagkukulang At Pagmamalabis.\nAkayin Kami Upang Makabalik\nSa Daan Ng Iyong Pag-ibig.\n\nChorus\nPanginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\n\nVerse 2\nKapwa Naming Hinuhusganhan\nO Tinatanggihang Damayan.\nImulat Kami Sa Katotohanang\nSila Ay Iyong Kalarawan.\n\nChorus\nPanginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\n\nVerse 3\nTuruan Kaming Mamuhay Nang Payak,\nTuklasin Ang Bukal Ng Galak.\nBiyaya Mo'y Sapat Para Sa Lahat\nDahil Pag-ibig Mo Ay Tapat.\n\nOutro\nPanginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\nO Dakilang Mesiyas... Namin.",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-12-09T23:07:29.637589+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-09T23:10:13.501594+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:zAsBWvJ4qAQ",
+        "youtube_id": "zAsBWvJ4qAQ",
+        "youtube_url": "https://www.youtube.com/watch?v=zAsBWvJ4qAQ",
+        "display_name": "YouTube"
+      },
+      "gospel_moods": [
+        "waiting"
       ]
     }
   ],
@@ -2614,6 +2676,29 @@
         "display_name": "The Face Of God · 10s",
         "duration_sec": 10
       }
+    },
+    {
+      "id": "draw_us_to_god_s_heart",
+      "title": "Draw Us To God’s Heart",
+      "author": "",
+      "lyrics": "Verse 1\nWe Await Your Coming To The World\nYou Begotten Of God's Eternal Love\nLord Jesus, Be Now Born Amongst Us\nDraw The World Back To God's Heart\n\nVerse 2\nWe Await Your Coming To The World\nYou Begotten Of God's Eternal Love\nLord Jesus, Be Now Born Amongst Us\nDraw The World Back To God's Heart\n\nVerse 3\nWe Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\n\nVerse 4\nWe Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\n\nVerse 5\nWe Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\n\nVerse 6\nWe Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\n\nOutro\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\nDraw Us To God's Heart",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-12-09T23:07:27.880999+00:00",
+      "language": "English",
+      "updated_at": "2026-12-09T23:09:02.377245+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:Y3lEg7yXaW4",
+        "youtube_id": "Y3lEg7yXaW4",
+        "youtube_url": "https://www.youtube.com/watch?v=Y3lEg7yXaW4",
+        "display_name": "YouTube"
+      },
+      "gospel_moods": [
+        "waiting"
+      ]
     }
   ],
   "recessional": [
@@ -2961,6 +3046,22 @@
         "display_name": "My Heart Thanksgiving · 10s",
         "duration_sec": 10
       }
+    },
+    {
+      "id": "pasasalamat",
+      "title": "Pasasalamat",
+      "author": "",
+      "lyrics": "Verse 1\nSalamat Sa Iyong Biyaya\nSa Mabuting Balitang Dala\nIpapamahagi Iyong Pagpapala\nPag-ibig Na Aming Nadama\n\nVerse 2\nMagpuri At Magpasalamat\nDarating Ang Diyos Ng Lahat Magniningning Sa Sanlibutan Liwanag Ng Kanyang Ngalan\nSalamat Sa Iyong Biyaya\nSa Mabuting Balitang Dala\n\nVerse 3\nIpapamahagi Iyong Pagpapala\nPag-ibig Na Aming Natama\nIpapamahagi Iyong Pagpapala\nPag-ibig Na Aming Natama",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-12-06T04:08:06.912051+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-06T04:08:06.912051+00:00",
+      "gospel_moods": [
+        "reverent"
+      ]
     }
   ],
   "meditation": [

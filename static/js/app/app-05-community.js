@@ -1649,10 +1649,21 @@
       return co ? main + " · " + co : main;
     }
 
+    function canRemoveCelebrantName() {
+      if (!churchMembershipState) return false;
+      if (churchMembershipState.can_remove_celebrant != null) {
+        return !!churchMembershipState.can_remove_celebrant;
+      }
+      return !!(
+        churchMembershipState.is_superadmin ||
+        (churchMembershipState.parish_role === "president" && churchMembershipState.can_edit_church_profile)
+      );
+    }
+
     function renderSettingsCelebrantList() {
       const ul = $("settings-celebrant-list");
       if (!ul) return;
-      const canRemove = churchMembershipState.is_superadmin;
+      const canRemove = canRemoveCelebrantName();
       ul.innerHTML = celebrantNamesCache.map((name, i) => (
         "<li class=\"celebrant-settings-list__item\">" +
           "<span>" + escapeHtml(name) + "</span>" +
@@ -2433,7 +2444,12 @@
       community_name_locked: false,
       logo_locked: false,
         can_edit_parish_name: true,
+        can_change_parish_name: false,
         can_request_parish_rename: false,
+        can_remove_celebrant: false,
+        parish_name_cooldown_days: 30,
+        parish_name_cooldown_active: false,
+        parish_name_change_available_at: null,
         can_edit_logo: true,
       can_edit_church_profile: false,
       can_use_full_app: true,
@@ -3676,7 +3692,16 @@
         can_edit_parish_name: data.can_edit_parish_name != null
           ? !!data.can_edit_parish_name
           : (!data.community_name_locked && (data.membership_status || "draft") === "draft"),
-        can_request_parish_rename: !!data.can_request_parish_rename,
+        can_change_parish_name: !!(data.can_change_parish_name || data.can_request_parish_rename),
+        can_request_parish_rename: !!(data.can_change_parish_name || data.can_request_parish_rename),
+        can_remove_celebrant: data.can_remove_celebrant != null
+          ? !!data.can_remove_celebrant
+          : !!(data.is_superadmin || ((data.parish_role || "").toLowerCase() === "president" && data.can_edit_church_profile)),
+        parish_name_cooldown_days: data.parish_name_cooldown_days != null
+          ? Math.max(1, Number(data.parish_name_cooldown_days) || 30)
+          : 30,
+        parish_name_cooldown_active: !!data.parish_name_cooldown_active,
+        parish_name_change_available_at: data.parish_name_change_available_at || null,
         can_edit_logo: data.can_edit_logo != null ? !!data.can_edit_logo : !data.logo_locked,
         can_edit_church_profile: !!data.can_edit_church_profile,
         can_use_full_app: canFull,
@@ -3738,18 +3763,38 @@
       const logoLocked = churchMembershipState.logo_locked;
       const status = churchMembershipState.membership_status;
       const canName = churchMembershipState.can_edit_parish_name;
-      const canRequestRename = !!churchMembershipState.can_request_parish_rename;
+      const canChangeName = !!(
+        churchMembershipState.can_change_parish_name || churchMembershipState.can_request_parish_rename
+      );
+      const cooldownActive = !!churchMembershipState.parish_name_cooldown_active;
       const canLogo = churchMembershipState.can_edit_logo;
       const canProfile = churchMembershipState.can_edit_church_profile;
       const canSubmitPriest = churchMembershipState.can_submit_priest || canProfile;
 
       if (nameInput) {
-        nameInput.readOnly = locked && !canRequestRename && !canName;
-        if (canRequestRename) nameInput.readOnly = false;
-        if (canName) nameInput.readOnly = false;
+        nameInput.readOnly = !(canName || canChangeName);
         nameInput.setAttribute("aria-readonly", nameInput.readOnly ? "true" : "false");
       }
-      if (nameHint) nameHint.hidden = !locked;
+      if (nameHint) {
+        if (canChangeName) {
+          nameHint.hidden = false;
+          nameHint.textContent = "You can change the parish name now. After saving, it stays locked for 30 days.";
+        } else if (cooldownActive && churchMembershipState.parish_name_change_available_at) {
+          nameHint.hidden = false;
+          try {
+            const when = new Date(churchMembershipState.parish_name_change_available_at);
+            nameHint.textContent = "Parish name locked for 30 days after the last change. You can change it again on " +
+              when.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) + ".";
+          } catch (_e) {
+            nameHint.textContent = "Parish name locked for 30 days after the last change.";
+          }
+        } else if (locked) {
+          nameHint.hidden = false;
+          nameHint.textContent = "Parish name is locked after submission until membership is approved.";
+        } else {
+          nameHint.hidden = true;
+        }
+      }
       if (logoHint) logoHint.hidden = !logoLocked;
       if (logoUploadRow) logoUploadRow.hidden = !canLogo;
       [logoInput, logoUpload].forEach((el) => {
@@ -3757,7 +3802,10 @@
       });
 
       if (submitBtn) submitBtn.hidden = !canName;
-      if (renameBtn) renameBtn.hidden = !canRequestRename;
+      if (renameBtn) {
+        renameBtn.hidden = !canChangeName;
+        renameBtn.textContent = "Change parish name";
+      }
       if (saveBtn) saveBtn.hidden = !canProfile;
 
       [celebrantNew, celebrantAdd].forEach((el) => {
@@ -3777,7 +3825,7 @@
           msg = "Your parish membership was not approved. Contact the site administrator if you believe this is an error.";
           cls = "status error";
         } else if (status === "draft" && canName) {
-          msg = "Enter your parish name and optional logo, then submit once. Name and logo cannot be changed later; a superadmin will confirm your membership.";
+          msg = "Enter your parish name and optional logo, then submit once. After approval, the president can rename the parish (locked again for 30 days). A superadmin will confirm membership.";
           cls = "status";
         } else if (canSubmitPriest && churchMembershipState.can_use_full_app) {
           msg = "Approved parish member — you can save songs and submit priest names for the shared catalog.";

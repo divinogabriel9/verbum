@@ -2703,6 +2703,11 @@
           ? '<button type="button" class="secondary practice-share-history-item__expire" data-practice-expire="' +
             token.replace(/"/g, "&quot;") + '">Expire now</button>'
           : "";
+        const revealBtn = isActive
+          ? '<button type="button" class="secondary practice-share-history-item__reveal" data-practice-reveal-pin="' +
+            token.replace(/"/g, "&quot;") + '">Reveal leader password</button>'
+          : "";
+        const actions = [revealBtn, expireBtn].filter(Boolean).join("");
         return (
           '<li class="practice-share-history-row">' +
           '<button type="button" class="practice-share-history-item' + (isActive ? "" : " is-expired") +
@@ -2714,7 +2719,7 @@
           '<p class="practice-share-history-item__meta"></p>' +
           countdown +
           "</button>" +
-          (expireBtn ? ('<div class="practice-share-history-item__actions">' + expireBtn + "</div>") : "") +
+          (actions ? ('<div class="practice-share-history-item__actions">' + actions + "</div>") : "") +
           "</li>"
         );
       }
@@ -2732,9 +2737,24 @@
         return b.localeCompare(a);
       });
 
+      // Prefer recent Mass dates; keep every date that still has an active share.
+      const PRACTICE_SHARE_HISTORY_VISIBLE_DATES = 8;
+      const activeDateKeys = dateKeys.filter((key) =>
+        (byDate.get(key) || []).some(isShareActive)
+      );
+      const visibleSet = new Set(activeDateKeys);
+      dateKeys.forEach((key) => {
+        if (visibleSet.size >= PRACTICE_SHARE_HISTORY_VISIBLE_DATES) return;
+        visibleSet.add(key);
+      });
+      const visibleKeys = dateKeys.filter((key) => visibleSet.has(key));
+      const hiddenCount = Math.max(0, dateKeys.length - visibleKeys.length);
+      const showAll = !!(host.dataset && host.dataset.showAllDates === "1");
+      const renderKeys = showAll ? dateKeys : visibleKeys;
+
       let html = "";
       let anyActive = false;
-      dateKeys.forEach((dateKey, index) => {
+      renderKeys.forEach((dateKey) => {
         const group = byDate.get(dateKey) || [];
         group.sort((a, b) => {
           const aActive = isShareActive(a) ? 1 : 0;
@@ -2744,14 +2764,14 @@
         });
         const activeCount = group.filter(isShareActive).length;
         if (activeCount) anyActive = true;
-        const open = activeCount > 0 || index === 0;
-        const label = dateKey === "unknown"
-          ? "Undated"
-          : (formatPracticeMassDate(dateKey) || dateKey);
+        // Only auto-expand days that still have a live share.
+        const open = activeCount > 0;
         const countLabel = group.length + " share" + (group.length === 1 ? "" : "s");
         const liveLabel = activeCount ? (activeCount + " active") : "";
         html +=
-          '<section class="practice-share-history-accordion' + (open ? " is-open" : "") +
+          '<section class="practice-share-history-accordion' +
+          (open ? " is-open" : "") +
+          (activeCount ? "" : " is-expired") +
           '" data-practice-date="' + dateKey.replace(/"/g, "&quot;") + '">' +
           '<button type="button" class="practice-share-history-accordion__head" data-practice-accordion-toggle aria-expanded="' +
           (open ? "true" : "false") + '">' +
@@ -2766,6 +2786,12 @@
         group.forEach((s) => { html += itemHtml(s, isShareActive(s)); });
         html += "</ul></div></section>";
       });
+      if (!showAll && hiddenCount > 0) {
+        html +=
+          '<button type="button" class="practice-share-history-older" data-practice-history-older>' +
+          "Show " + hiddenCount + " older Mass date" + (hiddenCount === 1 ? "" : "s") +
+          "</button>";
+      }
       host.innerHTML = html;
 
       Array.from(host.querySelectorAll(".practice-share-history-accordion")).forEach((section) => {
@@ -2879,7 +2905,11 @@
       const cancelBtn = $("practice-share-history-cancel");
       const newBtn = $("practice-share-history-new");
       if (status) { status.hidden = true; status.textContent = ""; }
-      if (list) { list.hidden = true; list.innerHTML = ""; }
+      if (list) {
+        list.hidden = true;
+        list.innerHTML = "";
+        delete list.dataset.showAllDates;
+      }
       if (loading) loading.hidden = false;
       if (footer) {
         footer.hidden = true;
@@ -2967,6 +2997,41 @@
       }
     }
 
+    async function revealPracticeLeaderPinFromHistory(token) {
+      const tok = String(token || "").trim();
+      if (!tok) return;
+      if (!window.confirm(
+        "Reveal a new leader password? The previous password stops working. Copy it now — it is only shown once."
+      )) {
+        return;
+      }
+      const status = $("practice-share-history-status");
+      try {
+        const data = await postJSON("/api/practice/" + encodeURIComponent(tok) + "/reveal-leader-pin", {});
+        const pin = String(data.leader_pin || "").replace(/\D/g, "");
+        if (!pin) throw new Error("No leader password returned.");
+        try {
+          localStorage.setItem(PRACTICE_LEADER_PIN_LS_PREFIX + tok, pin);
+        } catch (_e) { /* ignore */ }
+        if (status) {
+          status.hidden = false;
+          status.classList.remove("error");
+          status.textContent = "New leader password: " + pin + " — copy it now; it will not be shown again.";
+        }
+        notify("New leader password: " + pin, "ok");
+        if (window.prompt) {
+          window.prompt("Copy the new leader password:", pin);
+        }
+      } catch (err) {
+        if (status) {
+          status.textContent = err.message || "Could not reveal leader password.";
+          status.hidden = false;
+          status.classList.add("error");
+        }
+        notify(err.message || "Could not reveal leader password.", "error");
+      }
+    }
+
     function openExpiredPracticeShareDetail(share) {
       if (!share) return;
       stopPracticeShareHistoryCountdown();
@@ -3005,6 +3070,14 @@
     }
 
     function onPracticeShareHistoryClick(e) {
+      const olderBtn = e.target && e.target.closest ? e.target.closest("[data-practice-history-older]") : null;
+      if (olderBtn) {
+        e.preventDefault();
+        const list = $("practice-share-history-list");
+        if (list) list.dataset.showAllDates = "1";
+        renderPracticeShareHistoryList(practiceShareHistoryCache);
+        return;
+      }
       const toggle = e.target && e.target.closest ? e.target.closest("[data-practice-accordion-toggle]") : null;
       if (toggle) {
         e.preventDefault();
@@ -3015,6 +3088,13 @@
         section.classList.toggle("is-open", open);
         toggle.setAttribute("aria-expanded", open ? "true" : "false");
         if (body) body.hidden = !open;
+        return;
+      }
+      const revealBtn = e.target && e.target.closest ? e.target.closest("[data-practice-reveal-pin]") : null;
+      if (revealBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        void revealPracticeLeaderPinFromHistory(revealBtn.getAttribute("data-practice-reveal-pin") || "");
         return;
       }
       const expireBtn = e.target && e.target.closest ? e.target.closest("[data-practice-expire]") : null;
@@ -3586,7 +3666,7 @@
         ["btn-practice-share-toolbar", () => openPracticeShareHistoryModal()],
         ["btn-practice-share-wizard", () => openPracticeShareHistoryModal()],
         ["btn-practice-share-wizard-title", () => openPracticeShareHistoryModal()],
-        ["btn-home-practice-share", () => openPracticeShareSectionsModal()],
+        ["btn-home-practice-share", () => openPracticeShareHistoryModal()],
         ["practice-share-page-history", () => openPracticeShareHistoryModal()],
         ["practice-share-history-backdrop", closePracticeShareHistoryModal],
         ["practice-share-history-close", closePracticeShareHistoryModal],
@@ -3637,6 +3717,7 @@
         openPracticeShareLead();
       });
     }
+    window.openPracticeShareHistoryModal = openPracticeShareHistoryModal;
 
     function previewForMassSummary() {
       const date = $("mass-date") && $("mass-date").value;

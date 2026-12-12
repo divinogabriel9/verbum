@@ -3,15 +3,32 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any, Optional
 
 from services.auth_config import auth_enabled
 from services.supabase_auth import AuthUser
 
+# After an approved parish changes its name, block another change for this long.
+PARISH_NAME_COOLDOWN_DAYS = 30
+
 
 def _clean(value: str | None) -> str:
     return (value or "").strip()
+
+
+def _parse_iso_dt(value: Any) -> Optional[datetime]:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 @lru_cache(maxsize=1)
@@ -70,10 +87,45 @@ def membership_allows_full_access(
     return status == "approved"
 
 
+def parish_name_locked_at(church_row: Optional[dict[str, Any]]) -> Optional[datetime]:
+    if not church_row:
+        return None
+    return _parse_iso_dt(church_row.get("community_name_locked_at"))
+
+
+def parish_name_last_changed_at(church_row: Optional[dict[str, Any]]) -> Optional[datetime]:
+    """Timestamp of the last president/admin rename (not the initial submit lock)."""
+    if not church_row:
+        return None
+    return _parse_iso_dt(church_row.get("community_name_changed_at"))
+
+
+def parish_name_change_available_at(church_row: Optional[dict[str, Any]]) -> Optional[datetime]:
+    """When an approved parish may change its name again (None = no rename cooldown yet)."""
+    changed_at = parish_name_last_changed_at(church_row)
+    if not changed_at:
+        return None
+    return changed_at + timedelta(days=PARISH_NAME_COOLDOWN_DAYS)
+
+
+def parish_name_cooldown_active(church_row: Optional[dict[str, Any]]) -> bool:
+    """True while an approved parish is inside the post-change cooldown window."""
+    available = parish_name_change_available_at(church_row)
+    if available is None:
+        return False
+    return datetime.now(timezone.utc) < available
+
+
 def parish_name_is_locked(church_row: Optional[dict[str, Any]]) -> bool:
+    """Name is not freely editable via the generic profile save.
+
+    Once submitted (`community_name_locked_at` set), casual edits stay blocked.
+    Approved presidents change the name through the dedicated change endpoint,
+    which enforces the 30-day cooldown separately.
+    """
     if not church_row:
         return False
-    return bool(church_row.get("community_name_locked_at"))
+    return bool(parish_name_locked_at(church_row))
 
 
 def logo_is_locked(church_row: Optional[dict[str, Any]]) -> bool:
@@ -112,14 +164,24 @@ def membership_payload(
     is_designer = account_kind == ACCOUNT_KIND_THEME_DESIGNER and not superadmin
     full_access = membership_allows_full_access(row, user=user, profile_role=profile_role)
     can_use_full_app = (full_access or not auth_on) and not is_designer
-    can_request_parish_rename = (
+    cooldown_active = parish_name_cooldown_active(row) if status == "approved" else False
+    available_at = parish_name_change_available_at(row) if status == "approved" else None
+    can_change_parish_name = (
         signed_in
         and auth_on
         and not superadmin
         and not is_designer
         and parish_role == "president"
         and status == "approved"
-        and locked
+        and not cooldown_active
+        and bool((row.get("community_name") or "").strip())
+    )
+    # Legacy alias: presidents change the name directly (30-day cooldown), not via request inbox.
+    can_request_parish_rename = can_change_parish_name
+    can_remove_celebrant = (
+        signed_in
+        and not is_designer
+        and (superadmin or (parish_role == "president" and full_access))
     )
     billing: dict[str, Any] = {}
     try:
@@ -202,7 +264,14 @@ def membership_payload(
         "can_edit_parish_name": (
             not is_designer and not locked and status in {"draft", ""} and signed_in
         ),
+        "can_change_parish_name": can_change_parish_name,
         "can_request_parish_rename": can_request_parish_rename,
+        "parish_name_cooldown_days": PARISH_NAME_COOLDOWN_DAYS,
+        "parish_name_cooldown_active": bool(cooldown_active),
+        "parish_name_change_available_at": (
+            available_at.isoformat() if available_at is not None else None
+        ),
+        "can_remove_celebrant": can_remove_celebrant,
         "can_edit_logo": signed_in and not is_designer and can_edit_logo(row),
         "can_edit_church_profile": can_use_full_app,
         "can_use_full_app": can_use_full_app,

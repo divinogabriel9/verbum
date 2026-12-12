@@ -19,9 +19,10 @@
       try {
         var key = "lf-practice-theme";
         var saved = localStorage.getItem(key);
-        var dark = saved === "dark" || (saved !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        if (dark) document.documentElement.setAttribute("data-theme", "dark");
-        else document.documentElement.setAttribute("data-theme", "light");
+        var theme = (saved === "dark" || saved === "paper" || saved === "light")
+          ? saved
+          : ((window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
       } catch (_e) {
         document.documentElement.setAttribute("data-theme", "light");
       }
@@ -80,6 +81,34 @@
       --line-highlight-chorus: color-mix(in srgb, #fde047 34%, transparent);
       --theme-color: #1a2229;
     }
+    html[data-theme="paper"] {
+      color-scheme: light;
+      --bg: #efe6d4;
+      --bg-deep: #e4d8c2;
+      --ink: #2c2418;
+      --muted: #6e604c;
+      --accent: #8f3d2c;
+      --card: #f7f0e2;
+      --line: #d7c9b0;
+      --surface-soft: #f3ead9;
+      --surface-disabled: #e8dcc8;
+      --toast-bg: #2c2418;
+      --toast-ink: #f7f0e2;
+      --voice-man: #0f6b78;
+      --voice-woman: #9a2f7a;
+      --voice-man-bg: color-mix(in srgb, #0f6b78 12%, transparent);
+      --voice-woman-bg: color-mix(in srgb, #9a2f7a 12%, transparent);
+      --lyric-cue: #3d7ea0;
+      --line-highlight: #fffaf0;
+      --line-highlight-chorus: color-mix(in srgb, #e8c35a 42%, #fffaf0);
+      --theme-color: #8f3d2c;
+    }
+    html[data-theme="paper"] body {
+      background:
+        radial-gradient(ellipse at 20% 0%, rgba(255,255,255,0.35), transparent 50%),
+        radial-gradient(ellipse at 80% 100%, rgba(180,140,90,0.12), transparent 45%),
+        var(--bg);
+    }
     * { box-sizing: border-box; }
     html {
       -webkit-text-size-adjust: 100%;
@@ -134,6 +163,117 @@
       align-items: center;
       justify-content: flex-end;
       gap: 6px;
+    }
+
+    .practice-theme-select-wrap {
+      position: relative;
+      flex: 0 0 auto;
+    }
+    .practice-theme-select {
+      appearance: none;
+      -webkit-appearance: none;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 650;
+      padding: 0 28px 0 10px;
+      cursor: pointer;
+    }
+    .practice-theme-select-wrap::after {
+      content: "";
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      border-right: 2px solid var(--muted);
+      border-bottom: 2px solid var(--muted);
+      transform: translateY(-60%) rotate(45deg);
+      pointer-events: none;
+    }
+    .practice-theme-select-wrap--float {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      right: 12px;
+      z-index: 40;
+    }
+    body.practice-chrome-ready .practice-theme-select-wrap--float {
+      display: none;
+    }
+    .practice-meta-edit {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .practice-meta-edit[hidden] { display: none; }
+    .practice-meta-edit__row {
+      display: grid;
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+    .practice-meta-edit__row label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .practice-meta-edit__row input {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.875rem;
+      padding: 6px 10px;
+    }
+    .practice-lyric-block--edit {
+      /* drag via handle */
+    }
+    .practice-lyric-block--edit.is-dragging {
+      opacity: 0.55;
+      cursor: grabbing;
+    }
+    .practice-lyric-block--edit.is-drop-target {
+      outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+      outline-offset: 2px;
+    }
+    .practice-block-drag {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-soft);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      padding: 0;
+    }
+    .practice-add-verse {
+      margin-top: 4px;
+      width: 100%;
+      min-height: 42px;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .practice-add-verse:hover {
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+      background: color-mix(in srgb, var(--accent) 6%, transparent);
     }
     .practice-theme-toggle {
       flex: 0 0 auto;
@@ -1241,10 +1381,13 @@
   </style>
 </head>
 <body>
-  <button type="button" class="practice-theme-toggle practice-theme-toggle--float" id="practice-theme-toggle-float" aria-label="Switch to dark mode" title="Theme">
-    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 1 1 9.5 3a7 7 0 0 0 11.5 11.5z"/></svg>
-  </button>
+  <label class="practice-theme-select-wrap practice-theme-select-wrap--float" title="Theme">
+    <select id="practice-theme-select-float" class="practice-theme-select" aria-label="Theme">
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+      <option value="paper">Paper</option>
+    </select>
+  </label>
   <div class="practice-frame">
     <header class="practice-top" id="practice-top" hidden>
       <div class="practice-top__row">
@@ -1253,10 +1396,13 @@
       <h1 id="practice-title">Upcoming Mass</h1>
         </div>
         <div class="practice-top__actions">
-          <button type="button" class="practice-theme-toggle" id="practice-theme-toggle" aria-label="Switch to dark mode" title="Theme">
-            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 1 1 9.5 3a7 7 0 0 0 11.5 11.5z"/></svg>
-          </button>
+          <label class="practice-theme-select-wrap" title="Theme">
+            <select id="practice-theme-select" class="practice-theme-select" aria-label="Theme">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="paper">Paper</option>
+            </select>
+          </label>
           <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-send-member" hidden>Send to Mass</button>
           <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-leader-mode" hidden>Leader mode</button>
           <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-library-action" hidden>Save to library</button>
@@ -1270,7 +1416,25 @@
           <span id="practice-presence-label">1 online</span>
         </div>
       </div>
-      <p class="practice-lead-note" id="practice-lead-note" hidden>Tap a song title to change it. Turn blocks off, color Man/Woman lines, duplicate or reorder sections, then Save for choir (this practice only) or Save to library.</p>
+      <div class="practice-meta-edit" id="practice-meta-edit" hidden>
+        <div class="practice-meta-edit__row">
+          <label for="practice-meta-title">Title</label>
+          <input type="text" id="practice-meta-title" maxlength="240" autocomplete="off" />
+        </div>
+        <div class="practice-meta-edit__row">
+          <label for="practice-meta-parish">Church</label>
+          <input type="text" id="practice-meta-parish" maxlength="240" autocomplete="organization" />
+        </div>
+        <div class="practice-meta-edit__row">
+          <label for="practice-meta-celebrant">Priest</label>
+          <input type="text" id="practice-meta-celebrant" maxlength="240" autocomplete="off" />
+        </div>
+        <div class="practice-meta-edit__row">
+          <label for="practice-meta-date">Date</label>
+          <input type="date" id="practice-meta-date" />
+        </div>
+      </div>
+      <p class="practice-lead-note" id="practice-lead-note" hidden>Edit church, priest, and date above. Drag verse blocks to reorder, or add a new verse. Save for choir, or Save to library.</p>
     </header>
 
     <div class="practice-member-overlay" id="practice-member-overlay" hidden>
@@ -1422,9 +1586,9 @@
       const memberStatus = document.getElementById("practice-member-status");
       const memberClose = document.getElementById("practice-member-close");
       const syncToast = document.getElementById("practice-sync-toast");
-      const themeToggles = [
-        document.getElementById("practice-theme-toggle"),
-        document.getElementById("practice-theme-toggle-float"),
+      const themeSelects = [
+        document.getElementById("practice-theme-select"),
+        document.getElementById("practice-theme-select-float"),
       ].filter(Boolean);
       const THEME_KEY = "lf-practice-theme";
       let state = {
@@ -1819,41 +1983,36 @@
       }
 
       function currentTheme() {
-        return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        const t = document.documentElement.getAttribute("data-theme") || "light";
+        return (t === "dark" || t === "paper" || t === "light") ? t : "light";
       }
 
       function syncThemeToggleUi() {
-        const dark = currentTheme() === "dark";
-        const label = dark ? "Switch to light mode" : "Switch to dark mode";
-        themeToggles.forEach(function (btn) {
-          btn.setAttribute("aria-label", label);
-          btn.setAttribute("title", dark ? "Light mode" : "Dark mode");
+        const theme = currentTheme();
+        themeSelects.forEach(function (sel) {
+          if (sel && sel.value !== theme) sel.value = theme;
         });
         const meta = document.getElementById("practice-theme-color");
         if (meta) {
           const styles = getComputedStyle(document.documentElement);
-          meta.setAttribute("content", (styles.getPropertyValue("--theme-color") || "").trim() || (dark ? "#1a2229" : "#a10f0d"));
+          const fallback = theme === "dark" ? "#1a2229" : (theme === "paper" ? "#8f3d2c" : "#a10f0d");
+          meta.setAttribute("content", (styles.getPropertyValue("--theme-color") || "").trim() || fallback);
         }
       }
 
       function setTheme(theme) {
-        const next = theme === "dark" ? "dark" : "light";
+        const next = (theme === "dark" || theme === "paper") ? theme : "light";
         document.documentElement.setAttribute("data-theme", next);
         try { localStorage.setItem(THEME_KEY, next); } catch (_e) { /* ignore */ }
         syncThemeToggleUi();
       }
 
-      function toggleTheme() {
-        setTheme(currentTheme() === "dark" ? "light" : "dark");
-      }
-
       function syncPracticePresence(activeNow) {
         if (!presence || !presenceLabel) return;
-        if (!document.body.classList.contains("practice-chrome-ready")) {
+        if (!document.body.classList.contains("practice-chrome-ready") || !state.isLeader) {
           presence.hidden = true;
           return;
         }
-        // Missing/undefined (e.g. unlock payload) — keep last shown count if any.
         if (activeNow == null || activeNow === "") {
           return;
         }
@@ -1871,9 +2030,78 @@
         if (!on && presence) presence.hidden = true;
       }
 
+      function syncMetaEditChrome() {
+        const edit = document.getElementById("practice-meta-edit");
+        const titleEl = document.getElementById("practice-title");
+        const subEl = document.getElementById("practice-sub");
+        if (!edit) return;
+        const show = !!(state.isLeader && state.editing);
+        const wasHidden = edit.hidden;
+        edit.hidden = !show;
+        if (titleEl) titleEl.hidden = show;
+        if (subEl) subEl.hidden = show;
+        if (!show) {
+          delete edit.dataset.seeded;
+          return;
+        }
+        const titleIn = document.getElementById("practice-meta-title");
+        const parishIn = document.getElementById("practice-meta-parish");
+        const celebIn = document.getElementById("practice-meta-celebrant");
+        const dateIn = document.getElementById("practice-meta-date");
+        if (wasHidden || !edit.dataset.seeded || !state.dirty) {
+          if (titleIn) titleIn.value = state.meta.mass_title || "";
+          if (parishIn) parishIn.value = state.meta.parish_name || "";
+          if (celebIn) celebIn.value = state.meta.celebrant || "";
+          if (dateIn) dateIn.value = state.meta.mass_date || "";
+          edit.dataset.seeded = "1";
+        }
+        if (!edit.dataset.bound) {
+          edit.dataset.bound = "1";
+          [titleIn, parishIn, celebIn, dateIn].forEach(function (input) {
+            if (!input) return;
+            input.addEventListener("input", function () { setDirty(true); });
+            input.addEventListener("change", function () { setDirty(true); });
+          });
+        }
+      }
+
+      function metaFieldsChanged(meta) {
+        meta = meta || readMetaEditFields();
+        return (
+          String(meta.mass_title || "") !== String(state.meta.mass_title || "") ||
+          String(meta.parish_name || "") !== String(state.meta.parish_name || "") ||
+          String(meta.celebrant || "") !== String(state.meta.celebrant || "") ||
+          String(meta.mass_date || "") !== String(state.meta.mass_date || "")
+        );
+      }
+
+      function refreshMetaChromeFromState() {
+        const bits = [];
+        if (state.meta.parish_name) bits.push(esc(state.meta.parish_name));
+        if (state.meta.mass_date) bits.push(formatDate(state.meta.mass_date));
+        if (state.meta.celebrant) bits.push(esc(state.meta.celebrant));
+        const titleEl = document.getElementById("practice-title");
+        const subEl = document.getElementById("practice-sub");
+        if (titleEl) titleEl.textContent = state.meta.mass_title || "Upcoming Mass";
+        if (subEl) subEl.textContent = bits.join(" · ");
+      }
+
+      function readMetaEditFields() {
+        const titleIn = document.getElementById("practice-meta-title");
+        const parishIn = document.getElementById("practice-meta-parish");
+        const celebIn = document.getElementById("practice-meta-celebrant");
+        const dateIn = document.getElementById("practice-meta-date");
+        return {
+          mass_title: titleIn ? String(titleIn.value || "").trim() : (state.meta.mass_title || ""),
+          parish_name: parishIn ? String(parishIn.value || "").trim() : (state.meta.parish_name || ""),
+          celebrant: celebIn ? String(celebIn.value || "").trim() : (state.meta.celebrant || ""),
+          mass_date: dateIn ? String(dateIn.value || "").trim() : (state.meta.mass_date || ""),
+        };
+      }
+
       syncThemeToggleUi();
-      themeToggles.forEach(function (btn) {
-        btn.addEventListener("click", function () { toggleTheme(); });
+      themeSelects.forEach(function (sel) {
+        sel.addEventListener("change", function () { setTheme(sel.value); });
       });
 
       function syncLeadChrome() {
@@ -1904,7 +2132,7 @@
           if (libraryAction) {
             libraryAction.hidden = false;
             libraryAction.disabled = false;
-            libraryAction.textContent = authIsSuperadmin ? "Save to library" : "Save to library";
+            libraryAction.textContent = "Save to library";
           }
           if (leadNote) leadNote.hidden = false;
         } else {
@@ -1915,6 +2143,8 @@
           if (libraryAction) libraryAction.hidden = true;
           if (leadNote) leadNote.hidden = true;
         }
+        syncMetaEditChrome();
+        if (!state.isLeader && presence) presence.hidden = true;
       }
 
       function stopSeatHeartbeat() {
@@ -2494,6 +2724,9 @@
             return (
               '<section class="practice-lyric-block practice-lyric-block--edit practice-lyric-block--' + kind + (enabled ? "" : " is-off") + '" data-block-index="' + i + '">' +
                 '<div class="practice-lyric-block__toolbar">' +
+                  '<button type="button" class="practice-block-drag" data-block-drag title="Drag to reorder" aria-label="Drag to reorder">' +
+                    '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="1.5"/><circle cx="15" cy="7" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17" r="1.5"/><circle cx="15" cy="17" r="1.5"/></svg>' +
+                  '</button>' +
                   '<p class="practice-lyric-block__label">' + label + '</p>' +
                   '<div class="practice-block-actions">' +
                     '<button type="button" class="practice-block-btn" data-block-move="up" title="Move up" aria-label="Move up"' + (i === 0 ? " disabled" : "") + '>' +
@@ -2514,7 +2747,9 @@
                 renderEditLineRows(sec, enabled) +
               '</section>'
             );
-          }).join("") + '</div>';
+          }).join("") +
+            '<button type="button" class="practice-add-verse" data-add-verse>+ Add verse</button>' +
+          '</div>';
         }
         const visible = blocks.filter(function (b) { return b.enabled !== false; });
         if (!visible.length) {
@@ -2676,7 +2911,79 @@
               });
             });
           }
+
+          let dragArmed = false;
+          const dragHandle = el.querySelector("[data-block-drag]");
+          if (dragHandle) {
+            dragHandle.addEventListener("pointerdown", function () { dragArmed = true; });
+            dragHandle.addEventListener("pointerup", function () { dragArmed = false; });
+            dragHandle.addEventListener("pointercancel", function () { dragArmed = false; });
+          }
+          el.addEventListener("dragstart", function (e) {
+            if (!dragArmed) {
+              e.preventDefault();
+              return;
+            }
+            el.classList.add("is-dragging");
+            try {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", String(blockIndex));
+            } catch (_err) { /* ignore */ }
+          });
+          el.addEventListener("dragend", function () {
+            dragArmed = false;
+            el.draggable = false;
+            el.classList.remove("is-dragging");
+            root.querySelectorAll(".practice-lyric-block--edit.is-drop-target").forEach(function (node) {
+              node.classList.remove("is-drop-target");
+            });
+          });
+          el.addEventListener("dragover", function (e) {
+            e.preventDefault();
+            el.classList.add("is-drop-target");
+            try { e.dataTransfer.dropEffect = "move"; } catch (_err) { /* ignore */ }
+          });
+          el.addEventListener("dragleave", function () {
+            el.classList.remove("is-drop-target");
+          });
+          el.addEventListener("drop", function (e) {
+            e.preventDefault();
+            el.classList.remove("is-drop-target");
+            let from = -1;
+            try { from = parseInt(e.dataTransfer.getData("text/plain"), 10); } catch (_err) { from = -1; }
+            const to = blockIndex;
+            if (!Number.isFinite(from) || from < 0 || from === to) return;
+            applyBlockMutation(function (blocks) {
+              if (from < 0 || from >= blocks.length || to < 0 || to >= blocks.length) return;
+              const moved = blocks.splice(from, 1)[0];
+              blocks.splice(to, 0, moved);
+            });
+          });
+          if (dragHandle) {
+            dragHandle.addEventListener("pointerdown", function () {
+              el.draggable = true;
+            });
+          }
         });
+
+        const addVerseBtn = root.querySelector("[data-add-verse]");
+        if (addVerseBtn) {
+          addVerseBtn.addEventListener("click", function () {
+            applyBlockMutation(function (blocks) {
+              const verseCount = blocks.filter(function (b) {
+                return String((b && b.kind) || "verse").toLowerCase() === "verse";
+              }).length;
+              blocks.push({
+                id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                kind: "verse",
+                label: "Verse " + (verseCount + 1),
+                body: "\n\n\n",
+                enabled: true,
+                voices: ["", "", "", ""],
+              });
+            });
+          });
+        }
       }
 
       function applyPracticePayload(data, opts) {
@@ -3332,7 +3639,9 @@
         const keepEditing = !!opts.keepEditing;
         if (!state.isLeader || !state.editing || !leadToken) return false;
         flushCurrentSongEdits();
-        if (!state.dirty) {
+        const meta = readMetaEditFields();
+        const hasMetaChange = metaFieldsChanged(meta);
+        if (!state.dirty && !hasMetaChange) {
           if (!keepEditing) exitEditMode();
           return true;
         }
@@ -3347,7 +3656,14 @@
             method: "POST",
             credentials: "same-origin",
             headers: practiceFetchHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ lead_token: leadToken, songs: songs }),
+            body: JSON.stringify({
+              lead_token: leadToken,
+              songs: songs,
+              mass_title: meta.mass_title,
+              parish_name: meta.parish_name,
+              celebrant: meta.celebrant,
+              mass_date: meta.mass_date,
+            }),
           });
           const data = await res.json().catch(function () { return {}; });
           if (res.status === 409) {
@@ -3359,6 +3675,7 @@
           }
           applyPracticePayload(data, { resetDirty: true, exitEditing: !keepEditing });
           if (keepEditing) state.editing = true;
+          refreshMetaChromeFromState();
           showSyncToast("Synced to choir");
           renderCurrentSong();
           syncLeadChrome();

@@ -21,11 +21,11 @@
     "/static/js/app/app-02-media-radio.js?v=20261010-sa-poster-cal",
     "/static/js/app/app-03-routing-lyrics.js?v=20261010-sa-poster-cal",
     "/static/js/app/app-04-song-plan.js?v=20261010-sa-poster-cal",
-    "/static/js/app/app-05-community.js?v=20261018-sa-jump",
+    "/static/js/app/app-05-community.js?v=20261207-parish-name30",
     "/static/js/app/app-06-superadmin.js?v=20261018-sa-jump",
     "/static/js/app/app-07-posters-slideshow.js?v=20261206-poster-x",
     "/static/js/app/app-08-calendar-catalog.js?v=20261206-poster-upload",
-    "/static/js/app/app-09-boot.js?v=20261010-sa-poster-cal",
+    "/static/js/app/app-09-boot.js?v=20261207-parish-name30",
     "/static/js/app/app-10-themes.js?v=20261010-sa-poster-cal",
   ];
 

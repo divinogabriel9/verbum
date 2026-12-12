@@ -49,6 +49,7 @@ def _shape_church_context(
         "celebrant_names": parish.get("celebrant_names") or [],
         "membership_status": parish.get("membership_status") or "draft",
         "community_name_locked_at": parish.get("community_name_locked_at"),
+        "community_name_changed_at": parish.get("community_name_changed_at"),
         "logo_locked_at": parish.get("logo_locked_at"),
         "stripe_customer_id": parish.get("stripe_customer_id"),
         "stripe_subscription_id": parish.get("stripe_subscription_id"),
@@ -344,13 +345,24 @@ def _sync_legacy_church_profile(user_id: str, parish: dict[str, Any]) -> None:
         payload["logo_path"] = parish.get("logo_path")
     if parish.get("community_name_locked_at"):
         payload["community_name_locked_at"] = parish.get("community_name_locked_at")
+    if parish.get("community_name_changed_at"):
+        payload["community_name_changed_at"] = parish.get("community_name_changed_at")
     if parish.get("logo_locked_at"):
         payload["logo_locked_at"] = parish.get("logo_locked_at")
     try:
         client = _service_client()
         client.table("church_profiles").upsert(payload, on_conflict="user_id").execute()
     except Exception:
-        pass
+        # Retry without optional changed_at if the column is not migrated yet.
+        if "community_name_changed_at" in payload:
+            payload.pop("community_name_changed_at", None)
+            try:
+                client = _service_client()
+                client.table("church_profiles").upsert(payload, on_conflict="user_id").execute()
+            except Exception:
+                pass
+        else:
+            pass
 
 
 def _maybe_delete_empty_parish(parish_id: str) -> None:
@@ -667,8 +679,8 @@ def create_parish_manual(
     return {"ok": True, "parish": parish, "member": member}
 
 
-def admin_rename_parish(parish_id: str, community_name: str) -> dict[str, Any]:
-    """Superadmin / service-role: rename a parish even when the name is locked."""
+def _apply_parish_rename(parish_id: str, community_name: str) -> dict[str, Any]:
+    """Service-role rename; always restarts the 30-day name cooldown."""
     if not supabase_enabled():
         raise RuntimeError("Supabase is not configured.")
     pid = (parish_id or "").strip()
@@ -678,43 +690,71 @@ def admin_rename_parish(parish_id: str, community_name: str) -> dict[str, Any]:
     if len(name) < 2:
         raise ValueError("Parish name must be at least 2 characters.")
     client = _service_client()
+    now = datetime.now(timezone.utc).isoformat()
 
-    # Prefer RPC (bypasses lock triggers via local GUC). Fall back to direct update
-    # that never mutates community_name_locked_at (that column is client-guarded).
-    parish: dict[str, Any] | None = None
+    base_payload: dict[str, Any] = {
+        "community_name": name,
+        "community_name_locked_at": now,
+        "updated_at": now,
+    }
+    parish = None
     try:
-        result = client.rpc(
-            "admin_rename_parish",
-            {"p_parish_id": pid, "p_name": name},
-        ).execute()
-        data = result.data
-        if isinstance(data, list) and data:
-            parish = data[0] if isinstance(data[0], dict) else None
-        elif isinstance(data, dict):
-            parish = data
-    except Exception as rpc_exc:
-        logger.warning("admin_rename_parish RPC unavailable, falling back: %s", rpc_exc)
-        now = datetime.now(timezone.utc).isoformat()
+        result = (
+            client.table("parishes")
+            .update({**base_payload, "community_name_changed_at": now})
+            .eq("id", pid)
+            .execute()
+        )
+        rows = result.data or []
+        parish = rows[0] if rows else None
+    except Exception as changed_exc:
+        # Column may not exist until migration 202612070001 is applied.
+        logger.warning("Rename with community_name_changed_at failed, retrying without: %s", changed_exc)
         try:
             result = (
                 client.table("parishes")
-                .update(
-                    {
-                        "community_name": name,
-                        "updated_at": now,
-                    }
-                )
+                .update(base_payload)
                 .eq("id", pid)
                 .execute()
             )
             rows = result.data or []
             parish = rows[0] if rows else None
+            if parish is not None:
+                parish = {**parish, "community_name_changed_at": now}
         except Exception as update_exc:
-            detail = getattr(update_exc, "message", None) or str(update_exc)
-            raise RuntimeError(
-                "Parish rename failed. Apply migration 202507250001_parish_name_rename.sql, "
-                f"then retry. ({detail})"
-            ) from update_exc
+            logger.warning("Direct parish rename failed, trying RPC: %s", update_exc)
+            try:
+                result = client.rpc(
+                    "admin_rename_parish",
+                    {"p_parish_id": pid, "p_name": name},
+                ).execute()
+                data = result.data
+                if isinstance(data, list) and data:
+                    parish = data[0] if isinstance(data[0], dict) else None
+                elif isinstance(data, dict):
+                    parish = data
+            except Exception as rpc_exc:
+                detail = getattr(update_exc, "message", None) or str(update_exc)
+                raise RuntimeError(
+                    "Parish rename failed. Apply migration 202507250001_parish_name_rename.sql, "
+                    f"then retry. ({detail}; rpc={rpc_exc})"
+                ) from update_exc
+            if parish is not None:
+                try:
+                    refreshed = (
+                        client.table("parishes")
+                        .update(base_payload)
+                        .eq("id", pid)
+                        .execute()
+                    )
+                    rows = refreshed.data or []
+                    if rows:
+                        parish = rows[0]
+                    else:
+                        parish = {**parish, **base_payload}
+                    parish = {**parish, "community_name_changed_at": now}
+                except Exception as lock_exc:
+                    logger.warning("Could not refresh lock stamps after rename: %s", lock_exc)
 
     if not parish:
         existing = get_parish_by_id(pid)
@@ -739,3 +779,71 @@ def admin_rename_parish(parish_id: str, community_name: str) -> dict[str, Any]:
     except Exception:
         pass
     return parish
+
+
+def admin_rename_parish(parish_id: str, community_name: str) -> dict[str, Any]:
+    """Superadmin / service-role: rename a parish even when the name is locked."""
+    return _apply_parish_rename(parish_id, community_name)
+
+
+def president_change_parish_name(
+    user_id: str,
+    community_name: str,
+    *,
+    access_token: Optional[str] = None,
+) -> dict[str, Any]:
+    """Parish president: change the church name, then lock changes for 30 days."""
+    from services.membership_config import (
+        PARISH_NAME_COOLDOWN_DAYS,
+        parish_name_change_available_at,
+        parish_name_cooldown_active,
+    )
+
+    uid = (user_id or "").strip()
+    name = (community_name or "").strip()
+    if not uid:
+        raise ValueError("user_id is required.")
+    if len(name) < 2:
+        raise ValueError("Parish name must be at least 2 characters.")
+    if not access_token:
+        raise ValueError("Access token is required.")
+
+    ctx = get_user_parish_context(uid, access_token=access_token)
+    if not ctx:
+        raise HTTPException(status_code=404, detail="Parish membership not found.")
+    if (ctx.get("parish_role") or "").strip().lower() != "president":
+        raise HTTPException(status_code=403, detail="Only the parish president can change the parish name.")
+    if (ctx.get("membership_status") or "").strip().lower() != "approved":
+        raise HTTPException(
+            status_code=403,
+            detail="Parish membership must be approved before changing the parish name.",
+        )
+
+    current = (ctx.get("community_name") or "").strip()
+    if not current:
+        raise HTTPException(status_code=400, detail="Submit a parish name first.")
+    if name.lower() == current.lower():
+        raise HTTPException(status_code=400, detail="That is already the current parish name.")
+
+    if parish_name_cooldown_active(ctx):
+        available = parish_name_change_available_at(ctx)
+        when = available.date().isoformat() if available else "later"
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Parish name can only be changed once every {PARISH_NAME_COOLDOWN_DAYS} days. "
+                f"Try again on {when}."
+            ),
+        )
+
+    parish_id = str(ctx.get("parish_id") or "").strip()
+    if not parish_id:
+        raise HTTPException(status_code=404, detail="Parish not found.")
+
+    parish = _apply_parish_rename(parish_id, name)
+    return _shape_church_context(
+        parish,
+        user_id=uid,
+        parish_role=str(ctx.get("parish_role") or "president"),
+        member_id=ctx.get("member_id"),
+    )

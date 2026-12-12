@@ -1271,6 +1271,121 @@ def list_recent_practice_shares(
     return [_public_share_summary(row) for row in rows if str(row.get("token") or "").strip()]
 
 
+def update_practice_share_meta(
+    token: str,
+    *,
+    parish_name: Optional[str] = None,
+    celebrant: Optional[str] = None,
+    mass_date: Optional[str] = None,
+    mass_title: Optional[str] = None,
+) -> dict[str, Any]:
+    """Leader edit of church / priest / date / title on a practice share."""
+    tok = (token or "").strip()
+    row = get_practice_share_by_token(tok)
+    if not row:
+        return {"ok": False, "error": "This practice link is invalid or has expired."}
+
+    update_payload: dict[str, Any] = {}
+    if parish_name is not None:
+        update_payload["parish_name"] = str(parish_name or "").strip()[:240]
+    if celebrant is not None:
+        update_payload["celebrant"] = str(celebrant or "").strip()[:240]
+    if mass_title is not None:
+        update_payload["mass_title"] = str(mass_title or "").strip()[:240]
+    if mass_date is not None:
+        date_str = str(mass_date or "").strip()
+        if date_str:
+            try:
+                parsed = date.fromisoformat(date_str)
+            except ValueError:
+                return {"ok": False, "error": "mass_date must be YYYY-MM-DD."}
+            update_payload["mass_date"] = parsed.isoformat()
+            update_payload["expires_at"] = _compute_expires_at_for_mass(parsed).isoformat()
+
+    if not update_payload:
+        return _shape_public(row, access_granted=True, can_edit=True)
+
+    if supabase_enabled():
+        try:
+            _service_client().table("choir_practice_shares").update(update_payload).eq(
+                "token", tok
+            ).execute()
+        except Exception as exc:
+            if not _supabase_unavailable(exc):
+                raise
+            logger.warning("choir_practice_shares meta update failed; using local (%s)", exc)
+            rows = _read_local_rows()
+            for item in rows:
+                if str(item.get("token") or "") == tok:
+                    item.update(update_payload)
+            _write_local_rows(rows)
+        else:
+            rows = _read_local_rows()
+            for item in rows:
+                if str(item.get("token") or "") == tok:
+                    item.update(update_payload)
+            _write_local_rows(rows)
+    else:
+        rows = _read_local_rows()
+        for item in rows:
+            if str(item.get("token") or "") == tok:
+                item.update(update_payload)
+        _write_local_rows(rows)
+
+    invalidate_practice_cache(tok)
+    fresh = get_practice_share_by_token(tok) or {**row, **update_payload}
+    return _shape_public(fresh, access_granted=True, can_edit=True)
+
+
+def reset_practice_leader_pin(
+    token: str,
+    *,
+    actor_user_id: str,
+) -> dict[str, Any]:
+    """Creator-only: issue a new leader password (returned once in plaintext)."""
+    tok = (token or "").strip()
+    uid = (actor_user_id or "").strip()
+    if not tok or not uid:
+        return {"ok": False, "error": "token and user are required."}
+    row = get_practice_share_by_token(tok)
+    if not row:
+        return {"ok": False, "error": "This practice link is invalid or has expired."}
+    if str(row.get("created_by") or "").strip() != uid:
+        return {"ok": False, "error": "Only the creator can reveal a new leader password."}
+
+    leader_plain = generate_leader_pin()
+    leader_stored = hash_pin(leader_plain)
+    update_payload = {"leader_pin": leader_stored}
+
+    def _write_local_leader() -> None:
+        rows = _read_local_rows()
+        for item in rows:
+            if str(item.get("token") or "") == tok:
+                item["leader_pin"] = leader_stored
+        _write_local_rows(rows)
+
+    if supabase_enabled():
+        try:
+            _service_client().table("choir_practice_shares").update(update_payload).eq(
+                "token", tok
+            ).execute()
+        except Exception as exc:
+            if not _supabase_unavailable(exc):
+                raise
+            logger.warning("choir_practice_shares leader pin reset failed; using local (%s)", exc)
+            _write_local_leader()
+        else:
+            _write_local_leader()
+    else:
+        _write_local_leader()
+
+    summary = _public_share_summary({**row, "leader_pin": leader_stored})
+    summary["ok"] = True
+    summary["leader_pin"] = leader_plain
+    invalidate_practice_cache(tok)
+    return summary
+
+
 def reset_practice_share_pin(
     token: str,
     *,

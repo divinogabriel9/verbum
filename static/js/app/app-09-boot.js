@@ -1531,21 +1531,25 @@
         }
         return;
       }
-      if (!confirm("Request renaming this parish to “" + name + "”? A superadmin must approve the change.")) return;
+      if (!confirm("Change this parish name to “" + name + "”? You won’t be able to change it again for 30 days.")) return;
       if (statusEl) {
-        statusEl.textContent = "Submitting rename request…";
+        statusEl.textContent = "Saving parish name…";
         statusEl.className = "status";
       }
       try {
-        const data = await postJSON("/api/community/request-rename", { community_name: name });
+        const data = await postJSON("/api/community/change-parish-name", { community_name: name });
+        if (typeof applyCommunityPayload === "function") applyCommunityPayload(data);
+        else if (typeof applyMembershipFromServer === "function") applyMembershipFromServer(data);
+        if (nameEl && data && data.community_name) nameEl.value = data.community_name;
         if (statusEl) {
-          statusEl.textContent = (data && data.message) || "Rename request submitted for approval.";
+          statusEl.textContent = (data && data.message) || "Parish name updated. Locked for 30 days.";
           statusEl.className = "status ok";
         }
-        notify((data && data.message) || "Rename request submitted.", "ok");
+        notify((data && data.message) || "Parish name updated.", "ok");
+        updateAccountMenuDisplay();
       } catch (err) {
         if (statusEl) {
-          statusEl.textContent = err.message || "Request failed.";
+          statusEl.textContent = err.message || "Could not change parish name.";
           statusEl.className = "status error";
         }
       }
@@ -1667,11 +1671,16 @@
     $("settings-celebrant-list").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-remove-celebrant]");
       if (!btn) return;
-      if (!churchMembershipState.is_superadmin) return;
+      const canRemove = typeof canRemoveCelebrantName === "function"
+        ? canRemoveCelebrantName()
+        : !!(churchMembershipState.is_superadmin ||
+            (churchMembershipState.parish_role === "president" && churchMembershipState.can_edit_church_profile));
+      if (!canRemove) return;
       const idx = parseInt(btn.dataset.removeCelebrant, 10);
       if (Number.isNaN(idx) || idx < 0 || idx >= celebrantNamesCache.length) return;
       const statusEl = $("settings-church-status");
       const removed = celebrantNamesCache[idx];
+      if (!confirm("Remove “" + removed + "” from this parish’s celebrant list?")) return;
       celebrantNamesCache.splice(idx, 1);
       renderSettingsCelebrantList();
       const keep = getMainCelebrantName();
@@ -1687,6 +1696,9 @@
           statusEl.className = "status ok";
         }
       } catch (err) {
+        celebrantNamesCache.splice(idx, 0, removed);
+        renderSettingsCelebrantList();
+        renderCelebrantSelect(keep || removed);
         if (statusEl) {
           statusEl.textContent = err.message || "Remove failed.";
           statusEl.className = "status error";

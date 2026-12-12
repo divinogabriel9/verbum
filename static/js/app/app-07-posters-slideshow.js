@@ -402,7 +402,8 @@
           if (action === "pptx") {
             showRoute("/mass/builder");
           } else if (action === "share-lyrics") {
-            if (typeof openPracticeShareSectionsModal === "function") openPracticeShareSectionsModal();
+            if (typeof openPracticeShareHistoryModal === "function") openPracticeShareHistoryModal();
+            else if (typeof openPracticeShareSectionsModal === "function") openPracticeShareSectionsModal();
             else if (typeof openPracticeShareModal === "function") openPracticeShareModal();
           } else if (action === "event") {
             if (typeof openHomeEventModal === "function") openHomeEventModal();

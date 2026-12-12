@@ -106,7 +106,6 @@ from services.membership_config import (
     parish_name_is_locked,
 )
 from services.pending_submissions import (
-    submit_pending_parish_rename,
     submit_pending_priest,
     submit_pending_song,
 )
@@ -116,10 +115,12 @@ from services.choir_practice_shares import (
     get_practice_share_by_token,
     list_recent_practice_shares,
     practice_catalog_index,
+    reset_practice_leader_pin,
     reset_practice_share_pin,
     resolve_practice_song,
     revoke_practice_share,
     update_practice_share_lyrics,
+    update_practice_share_meta,
     verify_practice_share_pin,
 )
 from services.practice_lyrics_handoff import (
@@ -2181,6 +2182,10 @@ class PracticeLyricSongUpdateBody(BaseModel):
 class PracticeLyricsUpdateBody(BaseModel):
     lead_token: str = Field(..., min_length=16, max_length=512)
     songs: list[PracticeLyricSongUpdateBody] = Field(default_factory=list, max_length=24)
+    parish_name: Optional[str] = Field(None, max_length=240)
+    celebrant: Optional[str] = Field(None, max_length=240)
+    mass_date: Optional[str] = Field(None, max_length=32)
+    mass_title: Optional[str] = Field(None, max_length=240)
 
 
 class PracticeLyricsLibraryBody(BaseModel):
@@ -5096,10 +5101,61 @@ def api_practice_lyrics_update(
         raise HTTPException(status_code=404, detail="This practice link is invalid or has expired.")
     _require_practice_lead(request, tok, body.lead_token, row.get("expires_at"))
     songs = [s.model_dump() for s in body.songs]
-    result = update_practice_share_lyrics(tok, songs_update=songs)
-    if not result.get("ok"):
-        raise HTTPException(status_code=400, detail=result.get("error") or "Could not save.")
+    meta_keys = (
+        body.parish_name is not None
+        or body.celebrant is not None
+        or body.mass_date is not None
+        or body.mass_title is not None
+    )
+    meta_result: dict[str, Any] | None = None
+    if meta_keys:
+        meta_result = update_practice_share_meta(
+            tok,
+            parish_name=body.parish_name,
+            celebrant=body.celebrant,
+            mass_date=body.mass_date,
+            mass_title=body.mass_title,
+        )
+        if not meta_result.get("ok"):
+            raise HTTPException(
+                status_code=400,
+                detail=meta_result.get("error") or "Could not save details.",
+            )
+    if songs:
+        result = update_practice_share_lyrics(tok, songs_update=songs)
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=result.get("error") or "Could not save.")
+    elif meta_result is not None:
+        result = meta_result
+    else:
+        raise HTTPException(status_code=400, detail="Nothing to save.")
     return JSONResponse(result, headers=practice_no_store_headers())
+
+
+@app.post("/api/practice/{token}/reveal-leader-pin")
+def api_reveal_practice_leader_pin(
+    token: str,
+    request: Request,
+    session: Optional[AuthSession] = Depends(require_approved_membership),
+) -> dict[str, Any]:
+    """Creator-only: issue a new leader password (returned once). Original cannot be recovered."""
+    if not session:
+        raise HTTPException(status_code=401, detail="Sign in required.")
+    if token.strip().lower() in {"qr", "shares"}:
+        raise HTTPException(status_code=404, detail="Not found.")
+    result = reset_practice_leader_pin(
+        token.strip(),
+        actor_user_id=session.user.user_id,
+    )
+    if not result.get("ok"):
+        detail = str(result.get("error") or "Could not reveal leader password.")
+        status = 403 if "creator" in detail.lower() else 404
+        raise HTTPException(status_code=status, detail=detail)
+    return _enrich_practice_share_urls(
+        request,
+        result,
+        device_id=practice_device_id_from_request(request),
+    )
 
 
 @app.post("/api/practice/{token}/lyrics/library")
@@ -6919,14 +6975,43 @@ def api_submit_priest(
     return result
 
 
+@app.post("/api/community/change-parish-name")
+def api_change_parish_name(
+    body: CommunityNameBody,
+    session: Optional[AuthSession] = Depends(require_session_when_auth),
+) -> dict[str, Any]:
+    """Parish president: change church name directly (locks again for 30 days)."""
+    if not session or not supabase_enabled():
+        raise HTTPException(status_code=503, detail="Sign in is required to change parish name.")
+    from services.parish_store import president_change_parish_name
+
+    try:
+        saved = president_change_parish_name(
+            session.user.user_id,
+            body.community_name.strip(),
+            access_token=session.token,
+        )
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc) or "Could not change parish name.") from exc
+    from services.user_church_context import set_church_profile
+
+    set_church_profile(saved)
+    payload = _community_api_payload(session)
+    payload["ok"] = True
+    if saved.get("community_name"):
+        payload["community_name"] = saved["community_name"]
+    payload["message"] = "Parish name updated. You can change it again after 30 days."
+    return payload
+
+
 @app.post("/api/community/request-rename")
 def api_request_parish_rename(
     body: CommunityNameBody,
     session: Optional[AuthSession] = Depends(require_session_when_auth),
 ) -> dict[str, Any]:
-    if not session:
-        raise HTTPException(status_code=401, detail="Sign in required.")
-    result = submit_pending_parish_rename(session, community_name=body.community_name)
-    if not result.get("ok"):
-        raise HTTPException(status_code=400, detail=result.get("error") or "Could not submit rename request.")
-    return result
+    """Backward-compatible alias: presidents now change the name directly."""
+    return api_change_parish_name(body, session)

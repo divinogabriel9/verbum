@@ -91,7 +91,7 @@
       display: none !important;
     }
   </style>
-  <link rel="stylesheet" href="/static/css/verbum-app.css?v=20261206-poster-x" />
+  <link rel="stylesheet" href="/static/css/verbum-app.css?v=20261212-ps-history" />
   <link rel="stylesheet" href="/static/webpptx/webpptx.css?v=20260913-webpptx2" />
   <link rel="stylesheet" href="/static/css/cookie-consent.css?v=20261004-panel" />
   <link rel="stylesheet" href="/static/css/verbum-design-system.css?v=20261004-liturgy-curated" />
@@ -1171,7 +1171,7 @@
           <header class="ui-card__header">
             <div class="ui-card__header-text">
               <h3 class="ui-card__title" id="practice-share-history-title">Choir practice shares</h3>
-              <p class="ui-card__description" id="practice-share-history-sub">Grouped by Mass date — tap a day to expand.</p>
+              <p class="ui-card__description" id="practice-share-history-sub" hidden></p>
             </div>
             <button type="button" class="ghost ui-card__close" id="practice-share-history-close" aria-label="Close">×</button>
           </header>
@@ -4797,10 +4797,10 @@
                     <div class="church-identity-row__name">
                       <label for="settings-church-name" class="sr-only">Parish / community name</label>
                       <input type="text" id="settings-church-name" placeholder="Parish or community name" maxlength="240" autocomplete="organization" />
-                      <p class="muted" id="settings-church-name-hint" style="margin-top:6px;font-size:0.85rem;" hidden>Parish name is locked after submission. Presidents can request a rename for superadmin approval.</p>
+                      <p class="muted" id="settings-church-name-hint" style="margin-top:6px;font-size:0.85rem;" hidden>After a name change, the parish name stays locked for 30 days.</p>
                       <p class="muted" id="settings-church-logo-hint" style="margin-top:4px;font-size:0.85rem;" hidden>Logo is locked after submission and cannot be changed.</p>
                       <p class="muted" style="margin-top:6px;font-size:0.85rem;">Square tile = parish logo (not your profile picture).</p>
-                      <button type="button" class="secondary" id="btn-request-parish-rename" style="margin-top:10px;" hidden>Request name change</button>
+                      <button type="button" class="secondary" id="btn-request-parish-rename" style="margin-top:10px;" hidden>Change parish name</button>
                     </div>
                   </div>
                   <div class="church-logo-upload-row" id="church-logo-upload-row">
@@ -5458,7 +5458,7 @@
       window.WebPptx.setAssetBase("/static/webpptx");
     }
   </script>
-  <script src="/static/js/app.js?v=20261206-yt-dock-br"></script>
+  <script src="/static/js/app.js?v=20261212-ps-history"></script>
   <script src="/static/js/driver.js?v=20260703"></script>
   <script src="/static/js/guided-tour.js?v=20260920g"></script>
   <script src="/static/js/auth.js?v=20261003-token-refresh2"></script>

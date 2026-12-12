@@ -16015,6 +16015,11 @@
           ? '<button type="button" class="secondary practice-share-history-item__expire" data-practice-expire="' +
             token.replace(/"/g, "&quot;") + '">Expire now</button>'
           : "";
+        const revealBtn = isActive
+          ? '<button type="button" class="secondary practice-share-history-item__reveal" data-practice-reveal-pin="' +
+            token.replace(/"/g, "&quot;") + '">Reveal leader password</button>'
+          : "";
+        const actions = [revealBtn, expireBtn].filter(Boolean).join("");
         return (
           '<li class="practice-share-history-row">' +
           '<button type="button" class="practice-share-history-item' + (isActive ? "" : " is-expired") +
@@ -16026,7 +16031,7 @@
           '<p class="practice-share-history-item__meta"></p>' +
           countdown +
           "</button>" +
-          (expireBtn ? ('<div class="practice-share-history-item__actions">' + expireBtn + "</div>") : "") +
+          (actions ? ('<div class="practice-share-history-item__actions">' + actions + "</div>") : "") +
           "</li>"
         );
       }
@@ -16044,9 +16049,24 @@
         return b.localeCompare(a);
       });
 
+      // Prefer recent Mass dates; keep every date that still has an active share.
+      const PRACTICE_SHARE_HISTORY_VISIBLE_DATES = 8;
+      const activeDateKeys = dateKeys.filter((key) =>
+        (byDate.get(key) || []).some(isShareActive)
+      );
+      const visibleSet = new Set(activeDateKeys);
+      dateKeys.forEach((key) => {
+        if (visibleSet.size >= PRACTICE_SHARE_HISTORY_VISIBLE_DATES) return;
+        visibleSet.add(key);
+      });
+      const visibleKeys = dateKeys.filter((key) => visibleSet.has(key));
+      const hiddenCount = Math.max(0, dateKeys.length - visibleKeys.length);
+      const showAll = !!(host.dataset && host.dataset.showAllDates === "1");
+      const renderKeys = showAll ? dateKeys : visibleKeys;
+
       let html = "";
       let anyActive = false;
-      dateKeys.forEach((dateKey, index) => {
+      renderKeys.forEach((dateKey) => {
         const group = byDate.get(dateKey) || [];
         group.sort((a, b) => {
           const aActive = isShareActive(a) ? 1 : 0;
@@ -16056,14 +16076,14 @@
         });
         const activeCount = group.filter(isShareActive).length;
         if (activeCount) anyActive = true;
-        const open = activeCount > 0 || index === 0;
-        const label = dateKey === "unknown"
-          ? "Undated"
-          : (formatPracticeMassDate(dateKey) || dateKey);
+        // Only auto-expand days that still have a live share.
+        const open = activeCount > 0;
         const countLabel = group.length + " share" + (group.length === 1 ? "" : "s");
         const liveLabel = activeCount ? (activeCount + " active") : "";
         html +=
-          '<section class="practice-share-history-accordion' + (open ? " is-open" : "") +
+          '<section class="practice-share-history-accordion' +
+          (open ? " is-open" : "") +
+          (activeCount ? "" : " is-expired") +
           '" data-practice-date="' + dateKey.replace(/"/g, "&quot;") + '">' +
           '<button type="button" class="practice-share-history-accordion__head" data-practice-accordion-toggle aria-expanded="' +
           (open ? "true" : "false") + '">' +
@@ -16078,6 +16098,12 @@
         group.forEach((s) => { html += itemHtml(s, isShareActive(s)); });
         html += "</ul></div></section>";
       });
+      if (!showAll && hiddenCount > 0) {
+        html +=
+          '<button type="button" class="practice-share-history-older" data-practice-history-older>' +
+          "Show " + hiddenCount + " older Mass date" + (hiddenCount === 1 ? "" : "s") +
+          "</button>";
+      }
       host.innerHTML = html;
 
       Array.from(host.querySelectorAll(".practice-share-history-accordion")).forEach((section) => {
@@ -16191,7 +16217,11 @@
       const cancelBtn = $("practice-share-history-cancel");
       const newBtn = $("practice-share-history-new");
       if (status) { status.hidden = true; status.textContent = ""; }
-      if (list) { list.hidden = true; list.innerHTML = ""; }
+      if (list) {
+        list.hidden = true;
+        list.innerHTML = "";
+        delete list.dataset.showAllDates;
+      }
       if (loading) loading.hidden = false;
       if (footer) {
         footer.hidden = true;
@@ -16279,6 +16309,41 @@
       }
     }
 
+    async function revealPracticeLeaderPinFromHistory(token) {
+      const tok = String(token || "").trim();
+      if (!tok) return;
+      if (!window.confirm(
+        "Reveal a new leader password? The previous password stops working. Copy it now — it is only shown once."
+      )) {
+        return;
+      }
+      const status = $("practice-share-history-status");
+      try {
+        const data = await postJSON("/api/practice/" + encodeURIComponent(tok) + "/reveal-leader-pin", {});
+        const pin = String(data.leader_pin || "").replace(/\D/g, "");
+        if (!pin) throw new Error("No leader password returned.");
+        try {
+          localStorage.setItem(PRACTICE_LEADER_PIN_LS_PREFIX + tok, pin);
+        } catch (_e) { /* ignore */ }
+        if (status) {
+          status.hidden = false;
+          status.classList.remove("error");
+          status.textContent = "New leader password: " + pin + " — copy it now; it will not be shown again.";
+        }
+        notify("New leader password: " + pin, "ok");
+        if (window.prompt) {
+          window.prompt("Copy the new leader password:", pin);
+        }
+      } catch (err) {
+        if (status) {
+          status.textContent = err.message || "Could not reveal leader password.";
+          status.hidden = false;
+          status.classList.add("error");
+        }
+        notify(err.message || "Could not reveal leader password.", "error");
+      }
+    }
+
     function openExpiredPracticeShareDetail(share) {
       if (!share) return;
       stopPracticeShareHistoryCountdown();
@@ -16317,6 +16382,14 @@
     }
 
     function onPracticeShareHistoryClick(e) {
+      const olderBtn = e.target && e.target.closest ? e.target.closest("[data-practice-history-older]") : null;
+      if (olderBtn) {
+        e.preventDefault();
+        const list = $("practice-share-history-list");
+        if (list) list.dataset.showAllDates = "1";
+        renderPracticeShareHistoryList(practiceShareHistoryCache);
+        return;
+      }
       const toggle = e.target && e.target.closest ? e.target.closest("[data-practice-accordion-toggle]") : null;
       if (toggle) {
         e.preventDefault();
@@ -16327,6 +16400,13 @@
         section.classList.toggle("is-open", open);
         toggle.setAttribute("aria-expanded", open ? "true" : "false");
         if (body) body.hidden = !open;
+        return;
+      }
+      const revealBtn = e.target && e.target.closest ? e.target.closest("[data-practice-reveal-pin]") : null;
+      if (revealBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        void revealPracticeLeaderPinFromHistory(revealBtn.getAttribute("data-practice-reveal-pin") || "");
         return;
       }
       const expireBtn = e.target && e.target.closest ? e.target.closest("[data-practice-expire]") : null;
@@ -16898,7 +16978,7 @@
         ["btn-practice-share-toolbar", () => openPracticeShareHistoryModal()],
         ["btn-practice-share-wizard", () => openPracticeShareHistoryModal()],
         ["btn-practice-share-wizard-title", () => openPracticeShareHistoryModal()],
-        ["btn-home-practice-share", () => openPracticeShareSectionsModal()],
+        ["btn-home-practice-share", () => openPracticeShareHistoryModal()],
         ["practice-share-page-history", () => openPracticeShareHistoryModal()],
         ["practice-share-history-backdrop", closePracticeShareHistoryModal],
         ["practice-share-history-close", closePracticeShareHistoryModal],
@@ -16949,6 +17029,7 @@
         openPracticeShareLead();
       });
     }
+    window.openPracticeShareHistoryModal = openPracticeShareHistoryModal;
 
     function previewForMassSummary() {
       const date = $("mass-date") && $("mass-date").value;
@@ -18832,10 +18913,21 @@
       return co ? main + " · " + co : main;
     }
 
+    function canRemoveCelebrantName() {
+      if (!churchMembershipState) return false;
+      if (churchMembershipState.can_remove_celebrant != null) {
+        return !!churchMembershipState.can_remove_celebrant;
+      }
+      return !!(
+        churchMembershipState.is_superadmin ||
+        (churchMembershipState.parish_role === "president" && churchMembershipState.can_edit_church_profile)
+      );
+    }
+
     function renderSettingsCelebrantList() {
       const ul = $("settings-celebrant-list");
       if (!ul) return;
-      const canRemove = churchMembershipState.is_superadmin;
+      const canRemove = canRemoveCelebrantName();
       ul.innerHTML = celebrantNamesCache.map((name, i) => (
         "<li class=\"celebrant-settings-list__item\">" +
           "<span>" + escapeHtml(name) + "</span>" +
@@ -19616,7 +19708,12 @@
       community_name_locked: false,
       logo_locked: false,
         can_edit_parish_name: true,
+        can_change_parish_name: false,
         can_request_parish_rename: false,
+        can_remove_celebrant: false,
+        parish_name_cooldown_days: 30,
+        parish_name_cooldown_active: false,
+        parish_name_change_available_at: null,
         can_edit_logo: true,
       can_edit_church_profile: false,
       can_use_full_app: true,
@@ -20859,7 +20956,16 @@
         can_edit_parish_name: data.can_edit_parish_name != null
           ? !!data.can_edit_parish_name
           : (!data.community_name_locked && (data.membership_status || "draft") === "draft"),
-        can_request_parish_rename: !!data.can_request_parish_rename,
+        can_change_parish_name: !!(data.can_change_parish_name || data.can_request_parish_rename),
+        can_request_parish_rename: !!(data.can_change_parish_name || data.can_request_parish_rename),
+        can_remove_celebrant: data.can_remove_celebrant != null
+          ? !!data.can_remove_celebrant
+          : !!(data.is_superadmin || ((data.parish_role || "").toLowerCase() === "president" && data.can_edit_church_profile)),
+        parish_name_cooldown_days: data.parish_name_cooldown_days != null
+          ? Math.max(1, Number(data.parish_name_cooldown_days) || 30)
+          : 30,
+        parish_name_cooldown_active: !!data.parish_name_cooldown_active,
+        parish_name_change_available_at: data.parish_name_change_available_at || null,
         can_edit_logo: data.can_edit_logo != null ? !!data.can_edit_logo : !data.logo_locked,
         can_edit_church_profile: !!data.can_edit_church_profile,
         can_use_full_app: canFull,
@@ -20921,18 +21027,38 @@
       const logoLocked = churchMembershipState.logo_locked;
       const status = churchMembershipState.membership_status;
       const canName = churchMembershipState.can_edit_parish_name;
-      const canRequestRename = !!churchMembershipState.can_request_parish_rename;
+      const canChangeName = !!(
+        churchMembershipState.can_change_parish_name || churchMembershipState.can_request_parish_rename
+      );
+      const cooldownActive = !!churchMembershipState.parish_name_cooldown_active;
       const canLogo = churchMembershipState.can_edit_logo;
       const canProfile = churchMembershipState.can_edit_church_profile;
       const canSubmitPriest = churchMembershipState.can_submit_priest || canProfile;
 
       if (nameInput) {
-        nameInput.readOnly = locked && !canRequestRename && !canName;
-        if (canRequestRename) nameInput.readOnly = false;
-        if (canName) nameInput.readOnly = false;
+        nameInput.readOnly = !(canName || canChangeName);
         nameInput.setAttribute("aria-readonly", nameInput.readOnly ? "true" : "false");
       }
-      if (nameHint) nameHint.hidden = !locked;
+      if (nameHint) {
+        if (canChangeName) {
+          nameHint.hidden = false;
+          nameHint.textContent = "You can change the parish name now. After saving, it stays locked for 30 days.";
+        } else if (cooldownActive && churchMembershipState.parish_name_change_available_at) {
+          nameHint.hidden = false;
+          try {
+            const when = new Date(churchMembershipState.parish_name_change_available_at);
+            nameHint.textContent = "Parish name locked for 30 days after the last change. You can change it again on " +
+              when.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) + ".";
+          } catch (_e) {
+            nameHint.textContent = "Parish name locked for 30 days after the last change.";
+          }
+        } else if (locked) {
+          nameHint.hidden = false;
+          nameHint.textContent = "Parish name is locked after submission until membership is approved.";
+        } else {
+          nameHint.hidden = true;
+        }
+      }
       if (logoHint) logoHint.hidden = !logoLocked;
       if (logoUploadRow) logoUploadRow.hidden = !canLogo;
       [logoInput, logoUpload].forEach((el) => {
@@ -20940,7 +21066,10 @@
       });
 
       if (submitBtn) submitBtn.hidden = !canName;
-      if (renameBtn) renameBtn.hidden = !canRequestRename;
+      if (renameBtn) {
+        renameBtn.hidden = !canChangeName;
+        renameBtn.textContent = "Change parish name";
+      }
       if (saveBtn) saveBtn.hidden = !canProfile;
 
       [celebrantNew, celebrantAdd].forEach((el) => {
@@ -20960,7 +21089,7 @@
           msg = "Your parish membership was not approved. Contact the site administrator if you believe this is an error.";
           cls = "status error";
         } else if (status === "draft" && canName) {
-          msg = "Enter your parish name and optional logo, then submit once. Name and logo cannot be changed later; a superadmin will confirm your membership.";
+          msg = "Enter your parish name and optional logo, then submit once. After approval, the president can rename the parish (locked again for 30 days). A superadmin will confirm membership.";
           cls = "status";
         } else if (canSubmitPriest && churchMembershipState.can_use_full_app) {
           msg = "Approved parish member — you can save songs and submit priest names for the shared catalog.";
@@ -27544,7 +27673,8 @@
           if (action === "pptx") {
             showRoute("/mass/builder");
           } else if (action === "share-lyrics") {
-            if (typeof openPracticeShareSectionsModal === "function") openPracticeShareSectionsModal();
+            if (typeof openPracticeShareHistoryModal === "function") openPracticeShareHistoryModal();
+            else if (typeof openPracticeShareSectionsModal === "function") openPracticeShareSectionsModal();
             else if (typeof openPracticeShareModal === "function") openPracticeShareModal();
           } else if (action === "event") {
             if (typeof openHomeEventModal === "function") openHomeEventModal();
@@ -40507,21 +40637,25 @@
         }
         return;
       }
-      if (!confirm("Request renaming this parish to “" + name + "”? A superadmin must approve the change.")) return;
+      if (!confirm("Change this parish name to “" + name + "”? You won’t be able to change it again for 30 days.")) return;
       if (statusEl) {
-        statusEl.textContent = "Submitting rename request…";
+        statusEl.textContent = "Saving parish name…";
         statusEl.className = "status";
       }
       try {
-        const data = await postJSON("/api/community/request-rename", { community_name: name });
+        const data = await postJSON("/api/community/change-parish-name", { community_name: name });
+        if (typeof applyCommunityPayload === "function") applyCommunityPayload(data);
+        else if (typeof applyMembershipFromServer === "function") applyMembershipFromServer(data);
+        if (nameEl && data && data.community_name) nameEl.value = data.community_name;
         if (statusEl) {
-          statusEl.textContent = (data && data.message) || "Rename request submitted for approval.";
+          statusEl.textContent = (data && data.message) || "Parish name updated. Locked for 30 days.";
           statusEl.className = "status ok";
         }
-        notify((data && data.message) || "Rename request submitted.", "ok");
+        notify((data && data.message) || "Parish name updated.", "ok");
+        updateAccountMenuDisplay();
       } catch (err) {
         if (statusEl) {
-          statusEl.textContent = err.message || "Request failed.";
+          statusEl.textContent = err.message || "Could not change parish name.";
           statusEl.className = "status error";
         }
       }
@@ -40643,11 +40777,16 @@
     $("settings-celebrant-list").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-remove-celebrant]");
       if (!btn) return;
-      if (!churchMembershipState.is_superadmin) return;
+      const canRemove = typeof canRemoveCelebrantName === "function"
+        ? canRemoveCelebrantName()
+        : !!(churchMembershipState.is_superadmin ||
+            (churchMembershipState.parish_role === "president" && churchMembershipState.can_edit_church_profile));
+      if (!canRemove) return;
       const idx = parseInt(btn.dataset.removeCelebrant, 10);
       if (Number.isNaN(idx) || idx < 0 || idx >= celebrantNamesCache.length) return;
       const statusEl = $("settings-church-status");
       const removed = celebrantNamesCache[idx];
+      if (!confirm("Remove “" + removed + "” from this parish’s celebrant list?")) return;
       celebrantNamesCache.splice(idx, 1);
       renderSettingsCelebrantList();
       const keep = getMainCelebrantName();
@@ -40663,6 +40802,9 @@
           statusEl.className = "status ok";
         }
       } catch (err) {
+        celebrantNamesCache.splice(idx, 0, removed);
+        renderSettingsCelebrantList();
+        renderCelebrantSelect(keep || removed);
         if (statusEl) {
           statusEl.textContent = err.message || "Remove failed.";
           statusEl.className = "status error";

@@ -11106,7 +11106,8 @@
       border-bottom-left-radius: 0;
       border-bottom-right-radius: 0;
     }
-    .practice-share-history-item__expire {
+    .practice-share-history-item__expire,
+    .practice-share-history-item__reveal {
       font-size: 0.78rem;
       padding: 6px 10px;
       border-radius: 8px;
@@ -11430,6 +11431,8 @@
       gap: 8px;
       max-height: min(58vh, 420px);
       overflow: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       padding-right: 2px;
     }
     .practice-share-history-accordion {
@@ -11437,6 +11440,10 @@
       border-radius: 12px;
       background: color-mix(in srgb, var(--surface-solid) 92%, var(--bg));
       overflow: hidden;
+      flex: 0 0 auto;
+    }
+    .practice-share-history-accordion.is-expired {
+      opacity: 0.82;
     }
     .practice-share-history-accordion__head {
       width: 100%;
@@ -11493,9 +11500,35 @@
     .practice-share-history-accordion__body {
       padding: 0 8px 10px;
       border-top: 1px solid var(--line-soft);
+      max-height: min(28vh, 260px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
     }
     .practice-share-history-accordion__body[hidden] {
       display: none;
+    }
+    .practice-share-history-older {
+      appearance: none;
+      width: 100%;
+      margin: 2px 0 0;
+      padding: 10px 12px;
+      border: 1px dashed color-mix(in srgb, var(--line-soft) 80%, var(--muted));
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .practice-share-history-older:hover,
+    .practice-share-history-older:focus-visible {
+      color: var(--ink);
+      border-color: color-mix(in srgb, var(--accent) 28%, var(--line-soft));
+      background: color-mix(in srgb, var(--surface-solid) 70%, var(--accent) 6%);
+      outline: none;
     }
     .practice-share-history-section__title {
       margin: 0 0 8px;
