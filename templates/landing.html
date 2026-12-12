@@ -40,7 +40,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&amp;family=Playfair+Display:ital,wght@0,500;0,600;1,400;1,500;1,600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&amp;family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&amp;family=Playfair+Display:ital,wght@0,500;0,600;1,400;1,500;1,600&amp;display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="/static/css/landing.css?v=2"/>
 <link rel="stylesheet" href="/static/css/cookie-consent.css?v=20261004-panel"/>
 <style>
@@ -147,6 +147,47 @@
             color: #e3beb9;
             margin: 0 0 40px;
         }
+        .lf-hero__cta-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin: 12px 0;
+        }
+        .lf-hero__scribble {
+            /* Hidden for now — restore by removing display:none when refining placement */
+            display: none !important;
+            /* Tip of the SVG is near top-right → pin that to the button's bottom-center */
+            position: absolute;
+            left: 50%;
+            top: 100%;
+            width: 210px;
+            height: auto;
+            margin-top: -2px;
+            /* 194/220 ≈ tip x — keep the V tip on the button's bottom-center */
+            transform: translateX(-88%);
+            pointer-events: none;
+            color: #ffb4a9;
+            opacity: 0.96;
+            overflow: visible;
+            z-index: 2;
+        }
+        .lf-hero__scribble text {
+            font-family: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
+            font-weight: 700;
+            font-size: 30px;
+            letter-spacing: 0.03em;
+            fill: currentColor;
+        }
+        .lf-hero__scribble .lf-scribble__shaft,
+        .lf-hero__scribble .lf-scribble__head {
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .lf-hero__scribble .lf-scribble__shaft { stroke-width: 3.4; }
+        .lf-hero__scribble .lf-scribble__head { stroke-width: 3.8; }
         .lf-hero__cta {
             appearance: none;
             border: none;
@@ -161,6 +202,8 @@
             border-radius: 999px;
             box-shadow: 0 0 32px rgba(161, 15, 13, 0.45);
             transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+            z-index: 1;
         }
         .lf-hero__cta:hover {
             transform: scale(1.03);
@@ -1015,6 +1058,17 @@
             .lf-hero__nav { order: 1; }
             .lf-hero__main { order: 2; }
             .lf-hero__foot { order: 3; }
+            .lf-hero__scribble {
+                width: 168px;
+                transform: translateX(-88%);
+                margin-top: -2px;
+                opacity: 0.9;
+            }
+            .lf-hero__cta-wrap { margin-bottom: 12px; }
+        }
+
+        @media (max-width: 420px) {
+            .lf-hero__cta-wrap { margin-bottom: 12px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -1047,7 +1101,17 @@
         <p class="lf-hero__kicker">Sunday Mass presentations</p>
         <h1 class="lf-hero__title">What if you could create Sunday Mass in just one click?</h1>
         <p class="lf-hero__date" id="lf-hero-date">For this coming Sunday</p>
-        <button type="button" class="lf-hero__cta" id="lf-hero-generate">Generate</button>
+        <div class="lf-hero__cta-wrap">
+            <svg class="lf-hero__scribble" viewBox="0 0 220 140" aria-hidden="true" focusable="false">
+                <!-- Tip top-right (pinned to button). Tail starts under the center of CLICK HERE. -->
+                <text x="8" y="82">CLICK HERE</text>
+                <path class="lf-scribble__shaft" d="M 78 92
+                    C 92 118, 132 122, 168 70
+                    C 180 52, 188 28, 192 12"/>
+                <path class="lf-scribble__head" d="M 172 34 L 194 8 L 204 38"/>
+            </svg>
+            <button type="button" class="lf-hero__cta" id="lf-hero-generate">Generate</button>
+        </div>
     </main>
 
     <footer class="lf-hero__foot">
