@@ -199,6 +199,7 @@ from services.storage_assets import (
     signed_service_asset_url,
     storage_ready,
     upload_parish_asset,
+    upload_shared_asset,
     upload_user_asset,
 )
 from routes.admin import register_admin_routes
@@ -1068,6 +1069,15 @@ def _finish_generation_side_effects(
                     f"generated/{stem}/{Path(poster_ppt).name}",
                     str(Path(poster_ppt)),
                     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                )
+            )
+        leaflet_path = getattr(result, "leaflet_path", None)
+        if leaflet_path and Path(leaflet_path).is_file():
+            upload_items.append(
+                (
+                    f"generated/{stem}/{Path(leaflet_path).name}",
+                    str(Path(leaflet_path)),
+                    "application/pdf",
                 )
             )
         bundle = _OUTPUT_DIR / _bundle_zip_name(result.export_stem)
@@ -4965,8 +4975,8 @@ def api_practice_share(
     return JSONResponse(payload, headers=practice_no_store_headers())
 
 
-def _resolve_practice_leaflet_path(row: dict[str, Any]) -> Path:
-    """Map a share's stored leaflet_url to a file under outputs/."""
+def _practice_leaflet_filename(row: dict[str, Any]) -> str:
+    """Extract the leaflet PDF basename from a share's stored leaflet_url."""
     from urllib.parse import unquote, urlparse
 
     raw = str(row.get("leaflet_url") or "").strip()
@@ -4984,6 +4994,92 @@ def _resolve_practice_leaflet_path(row: dict[str, Any]) -> Path:
     name = Path(str(name or "").strip()).name
     if not name or not name.lower().endswith(".pdf"):
         raise HTTPException(status_code=404, detail="Leaflet file not found.")
+    return name
+
+
+def _practice_leaflet_storage_rel(token: str, filename: str) -> str:
+    tok = (token or "").strip()
+    name = Path((filename or "").strip()).name
+    return f"practice-leaflets/{tok}/{name}"
+
+
+def _export_stem_from_leaflet_name(filename: str) -> str:
+    name = Path((filename or "").strip()).name
+    lower = name.lower()
+    if lower.endswith("_leaflet.pdf"):
+        return name[: -len("_leaflet.pdf")]
+    if lower.endswith(".pdf"):
+        return name[:-4]
+    return Path(name).stem
+
+
+def _persist_practice_leaflet_to_storage(
+    *,
+    token: str,
+    filename: str,
+    raw: bytes,
+) -> None:
+    """Durable copy for choir practice (Render disk is ephemeral)."""
+    if not raw or not parish_storage_ready():
+        return
+    try:
+        upload_shared_asset(
+            relative_path=_practice_leaflet_storage_rel(token, filename),
+            raw=raw,
+            content_type="application/pdf",
+            upsert=True,
+        )
+    except Exception:
+        logger.warning(
+            "Could not persist practice leaflet to storage token=%s file=%s",
+            (token or "")[:8],
+            filename,
+            exc_info=True,
+        )
+
+
+def _load_practice_leaflet_bytes(row: dict[str, Any], *, token: str, filename: str) -> bytes:
+    """Local outputs first, then durable practice/user storage (Render-safe)."""
+    local = _OUTPUT_DIR / filename
+    if local.is_file():
+        try:
+            raw = local.read_bytes()
+            if raw:
+                # Backfill durable copy when the ephemeral file is still around.
+                _persist_practice_leaflet_to_storage(token=token, filename=filename, raw=raw)
+                return raw
+        except OSError:
+            pass
+
+    if parish_storage_ready():
+        candidates: list[str] = [_practice_leaflet_storage_rel(token, filename)]
+        created_by = str(row.get("created_by") or "").strip()
+        stem = _export_stem_from_leaflet_name(filename)
+        if created_by and stem:
+            candidates.append(f"{created_by}/generated/{stem}/{filename}")
+            candidates.append(f"{created_by}/generated/{filename}")
+        for storage_path in candidates:
+            try:
+                raw = download_service_asset(path=storage_path)
+                if raw:
+                    try:
+                        local.write_bytes(raw)
+                    except OSError:
+                        pass
+                    if storage_path != candidates[0]:
+                        _persist_practice_leaflet_to_storage(
+                            token=token, filename=filename, raw=raw
+                        )
+                    return raw
+            except Exception:
+                continue
+
+    raise HTTPException(status_code=404, detail="Leaflet file not found.")
+
+
+def _resolve_practice_leaflet_path(row: dict[str, Any]) -> Path:
+    """Map a share's stored leaflet_url to a file under outputs/ (local only)."""
+    name = _practice_leaflet_filename(row)
     try:
         return resolve_under_root(_OUTPUT_DIR, name)
     except HTTPException as exc:
@@ -5020,12 +5116,15 @@ def api_practice_leaflet(
             and verify_lead_token(tok, lead, row.get("expires_at"), device_id=device_id)
         ):
             raise HTTPException(status_code=404, detail="A4 leaflet is turned off for this practice share.")
-    path = _resolve_practice_leaflet_path(row)
-    return FileResponse(
-        path,
+    filename = _practice_leaflet_filename(row)
+    raw = _load_practice_leaflet_bytes(row, token=tok, filename=filename)
+    return Response(
+        content=raw,
         media_type="application/pdf",
-        filename=path.name,
-        headers=practice_no_store_headers(),
+        headers={
+            **practice_no_store_headers(),
+            "Content-Disposition": f'inline; filename="{filename}"',
+        },
     )
 
 
@@ -5206,6 +5305,18 @@ def api_practice_lyrics_update(
                 status_code=400,
                 detail=meta_result.get("error") or "Could not save details.",
             )
+        if body.leaflet_url is not None:
+            try:
+                filename = _practice_leaflet_filename({"leaflet_url": body.leaflet_url})
+                local = _OUTPUT_DIR / filename
+                if local.is_file():
+                    _persist_practice_leaflet_to_storage(
+                        token=tok,
+                        filename=filename,
+                        raw=local.read_bytes(),
+                    )
+            except Exception:
+                logger.warning("practice leaflet durable persist after meta save failed", exc_info=True)
     if songs:
         result = update_practice_share_lyrics(tok, songs_update=songs)
         if not result.get("ok"):
@@ -5251,6 +5362,38 @@ def api_attach_practice_leaflet(
         if "invalid" in detail.lower() or "expired" in detail.lower():
             status = 404
         raise HTTPException(status_code=status, detail=detail)
+    # Copy PDF into durable storage while the ephemeral outputs/ file still exists.
+    try:
+        filename = _practice_leaflet_filename({**result, "leaflet_url": body.leaflet_url})
+        local = _OUTPUT_DIR / filename
+        if local.is_file():
+            _persist_practice_leaflet_to_storage(
+                token=tok,
+                filename=filename,
+                raw=local.read_bytes(),
+            )
+        elif session and session.token and storage_ready(session.token):
+            # Fall back to the just-uploaded user generated asset if local disk already spun down.
+            stem = _export_stem_from_leaflet_name(filename)
+            for rel in (
+                f"{session.user.user_id}/generated/{stem}/{filename}",
+                f"{session.user.user_id}/generated/{filename}",
+            ):
+                try:
+                    raw = download_user_asset(access_token=session.token, path=rel)
+                    if raw:
+                        _persist_practice_leaflet_to_storage(
+                            token=tok, filename=filename, raw=raw
+                        )
+                        try:
+                            local.write_bytes(raw)
+                        except OSError:
+                            pass
+                        break
+                except Exception:
+                    continue
+    except Exception:
+        logger.warning("practice leaflet durable persist after attach failed", exc_info=True)
     return _enrich_practice_share_urls(
         request,
         result,
@@ -6273,6 +6416,29 @@ def api_generate(
             print("[generate] ownership ok", flush=True)
         except Exception:
             logger.warning("register_owned_files failed", exc_info=True)
+
+    # Leaflet PDFs are small — upload synchronously so practice attach works on Render
+    # before the background zip/upload job finishes (and after ephemeral disk wipes).
+    if (
+        session
+        and session.token
+        and storage_ready(session.token)
+        and leaflet_path
+        and Path(leaflet_path).is_file()
+    ):
+        try:
+            stem = result.export_stem or "latest"
+            leaflet_file = Path(leaflet_path)
+            upload_user_asset(
+                user_id=session.user.user_id,
+                access_token=session.token,
+                relative_path=f"generated/{stem}/{leaflet_file.name}",
+                raw=leaflet_file.read_bytes(),
+                content_type="application/pdf",
+                upsert=True,
+            )
+        except Exception:
+            logger.warning("synchronous leaflet storage upload failed", exc_info=True)
 
     uid = session.user.user_id if session else None
     token = session.token if session else None
