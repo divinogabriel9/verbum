@@ -96,30 +96,223 @@
       --toast-ink: #f7f0e2;
       --voice-man: #0f6b78;
       --voice-woman: #9a2f7a;
-      --voice-man-bg: color-mix(in srgb, #0f6b78 12%, transparent);
-      --voice-woman-bg: color-mix(in srgb, #9a2f7a 12%, transparent);
+      --voice-man-bg: transparent;
+      --voice-woman-bg: transparent;
       --lyric-cue: #3d7ea0;
-      --line-highlight: #fffaf0;
-      --line-highlight-chorus: color-mix(in srgb, #e8c35a 42%, #fffaf0);
+      --line-highlight: transparent;
+      --line-highlight-chorus: transparent;
       --theme-color: #8f3d2c;
+      --paper-rule: 28px;
+      --paper-gutter: 2.75rem; /* red margin line sits here */
+      --paper-text-inset: calc(var(--paper-gutter) + 0.45rem);
+      --lyrics-size: 1.05rem;
+      --lyrics-leading: var(--paper-rule);
+      --paper-highlight: rgba(255, 221, 72, 0.48);
+      --paper-highlight-chorus: rgba(255, 176, 64, 0.42);
+      --paper-highlight-man: rgba(120, 210, 220, 0.42);
+      --paper-highlight-woman: rgba(235, 150, 200, 0.42);
     }
     html[data-theme="paper"] body {
-      background-color: #f4e8d0;
+      background-color: #f3e6c8;
+      background-image: none;
+    }
+    html[data-theme="paper"] .practice-top,
+    html[data-theme="paper"] .practice-tabs {
+      background: color-mix(in srgb, #fff8e8 72%, transparent);
+      backdrop-filter: blur(2px);
+    }
+    html[data-theme="paper"] .practice-scroll {
+      background: transparent;
+    }
+    html[data-theme="paper"] .practice-lyrics {
+      gap: var(--paper-rule);
+      margin-left: 0;
+      padding: 0;
+      /* Ruled paper + margin line immediately before lyric text. */
       background-image:
-        linear-gradient(90deg, transparent 0, transparent 47px, rgba(176, 64, 48, 0.28) 47px, rgba(176, 64, 48, 0.28) 49px, transparent 49px),
+        linear-gradient(
+          90deg,
+          transparent 0,
+          transparent calc(var(--paper-gutter) - 2px),
+          rgba(176, 64, 48, 0.34) calc(var(--paper-gutter) - 2px),
+          rgba(176, 64, 48, 0.34) var(--paper-gutter),
+          transparent var(--paper-gutter)
+        ),
         repeating-linear-gradient(
           to bottom,
           transparent 0,
-          transparent 27px,
-          rgba(90, 130, 170, 0.32) 27px,
-          rgba(90, 130, 170, 0.32) 28px
+          transparent calc(var(--paper-rule) - 1px),
+          rgba(90, 130, 170, 0.36) calc(var(--paper-rule) - 1px),
+          rgba(90, 130, 170, 0.36) var(--paper-rule)
         );
-      background-attachment: fixed;
+      background-attachment: local;
     }
-    html[data-theme="paper"] .practice-lyric-block,
-    html[data-theme="paper"] .practice-top,
-    html[data-theme="paper"] .practice-tabs {
-      background: color-mix(in srgb, #fffaf0 88%, transparent);
+    html[data-theme="paper"] .practice-voice-legend {
+      min-height: var(--paper-rule);
+      margin: 0 0 var(--paper-rule);
+      align-items: flex-end;
+      padding: 0 var(--paper-text-inset) 2px;
+      box-sizing: border-box;
+    }
+    html[data-theme="paper"] .practice-lyric-block {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      border-radius: 0;
+    }
+    html[data-theme="paper"] .practice-lyric-block--edit {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      box-shadow: none;
+    }
+    html[data-theme="paper"] .practice-lyric-block__label {
+      min-height: var(--paper-rule);
+      margin: 0;
+      padding: 0 0.55em 0 var(--paper-text-inset);
+      line-height: var(--paper-rule);
+      box-sizing: border-box;
+    }
+    html[data-theme="paper"] .practice-lyric-block__toolbar {
+      min-height: var(--paper-rule);
+      margin: 0 0 var(--paper-rule);
+      padding: 0 4px 0 var(--paper-text-inset);
+      align-items: center;
+    }
+    html[data-theme="paper"] .practice-lyric-lines {
+      border-radius: 0;
+      overflow: visible;
+      box-shadow: none;
+      background: transparent;
+    }
+    html[data-theme="paper"] .practice-lyric-line {
+      min-height: var(--paper-rule);
+      padding: 0 0.55em 0 var(--paper-text-inset);
+      line-height: var(--paper-rule);
+      display: block;
+      box-sizing: border-box;
+      background: transparent;
+      /* Marker stroke sits under the glyphs; rule sits under the baseline. */
+      background-image: linear-gradient(
+        to bottom,
+        transparent 0.35em,
+        var(--paper-highlight) 0.35em,
+        var(--paper-highlight) calc(var(--paper-rule) - 0.35em),
+        transparent calc(var(--paper-rule) - 0.35em)
+      );
+      background-repeat: repeat-y;
+      background-size: 100% var(--paper-rule);
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    html[data-theme="paper"] .practice-lyric-line--blank {
+      min-height: var(--paper-rule);
+      padding: 0;
+      background: transparent;
+      background-image: none;
+    }
+    html[data-theme="paper"] .practice-lyric-block--chorus .practice-lyric-line:not(.practice-lyric-line--man):not(.practice-lyric-line--woman):not(.practice-lyric-line--blank),
+    html[data-theme="paper"] .practice-lyric-block--refrain .practice-lyric-line:not(.practice-lyric-line--man):not(.practice-lyric-line--woman):not(.practice-lyric-line--blank) {
+      background-image: linear-gradient(
+        to bottom,
+        transparent 0.35em,
+        var(--paper-highlight-chorus) 0.35em,
+        var(--paper-highlight-chorus) calc(var(--paper-rule) - 0.35em),
+        transparent calc(var(--paper-rule) - 0.35em)
+      );
+      background-repeat: repeat-y;
+      background-size: 100% var(--paper-rule);
+    }
+    html[data-theme="paper"] .practice-lyric-line--man {
+      background-image: linear-gradient(
+        to bottom,
+        transparent 0.35em,
+        var(--paper-highlight-man) 0.35em,
+        var(--paper-highlight-man) calc(var(--paper-rule) - 0.35em),
+        transparent calc(var(--paper-rule) - 0.35em)
+      );
+      background-repeat: repeat-y;
+      background-size: 100% var(--paper-rule);
+    }
+    html[data-theme="paper"] .practice-lyric-line--woman {
+      background-image: linear-gradient(
+        to bottom,
+        transparent 0.35em,
+        var(--paper-highlight-woman) 0.35em,
+        var(--paper-highlight-woman) calc(var(--paper-rule) - 0.35em),
+        transparent calc(var(--paper-rule) - 0.35em)
+      );
+      background-repeat: repeat-y;
+      background-size: 100% var(--paper-rule);
+    }
+    html[data-theme="paper"] .practice-line-row {
+      min-height: var(--paper-rule);
+      margin: 0;
+      padding-left: var(--paper-text-inset);
+      align-items: flex-end;
+      box-sizing: border-box;
+    }
+    html[data-theme="paper"] .practice-line-input {
+      min-height: var(--paper-rule);
+      border: 0;
+      border-radius: 0;
+      padding: 0 0.55em;
+      line-height: var(--paper-rule);
+      background-color: transparent;
+      background-image: linear-gradient(
+        to bottom,
+        transparent 0.35em,
+        var(--paper-highlight) 0.35em,
+        var(--paper-highlight) calc(var(--paper-rule) - 0.35em),
+        transparent calc(var(--paper-rule) - 0.35em)
+      );
+      background-repeat: repeat-y;
+      background-size: 100% var(--paper-rule);
+      box-shadow: none;
+    }
+    html[data-theme="paper"] .practice-lyric-block--chorus .practice-line-input:not(.is-man):not(.is-woman),
+    html[data-theme="paper"] .practice-lyric-block--refrain .practice-line-input:not(.is-man):not(.is-woman) {
+      background-image: linear-gradient(
+        to bottom,
+        transparent 0.35em,
+        var(--paper-highlight-chorus) 0.35em,
+        var(--paper-highlight-chorus) calc(var(--paper-rule) - 0.35em),
+        transparent calc(var(--paper-rule) - 0.35em)
+      );
+      background-repeat: repeat-y;
+      background-size: 100% var(--paper-rule);
+      border-color: transparent;
+    }
+    html[data-theme="paper"] .practice-line-input.is-man {
+      background-image: linear-gradient(
+        to bottom,
+        transparent 0.35em,
+        var(--paper-highlight-man) 0.35em,
+        var(--paper-highlight-man) calc(var(--paper-rule) - 0.35em),
+        transparent calc(var(--paper-rule) - 0.35em)
+      );
+      background-repeat: repeat-y;
+      background-size: 100% var(--paper-rule);
+    }
+    html[data-theme="paper"] .practice-line-input.is-woman {
+      background-image: linear-gradient(
+        to bottom,
+        transparent 0.35em,
+        var(--paper-highlight-woman) 0.35em,
+        var(--paper-highlight-woman) calc(var(--paper-rule) - 0.35em),
+        transparent calc(var(--paper-rule) - 0.35em)
+      );
+      background-repeat: repeat-y;
+      background-size: 100% var(--paper-rule);
+    }
+    html[data-theme="paper"] .practice-add-verse {
+      min-height: var(--paper-rule);
+      margin: 0;
+      margin-left: var(--paper-gutter);
+      width: calc(100% - var(--paper-gutter));
+      border-style: dashed;
+      border-radius: 0;
+      background: transparent;
     }
     * { box-sizing: border-box; }
     html {
@@ -707,6 +900,18 @@
     .practice-yt-play svg {
       width: 12px;
       height: 12px;
+    }
+    .practice-yt-play--close {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      justify-content: center;
+      border-radius: 999px;
+      gap: 0;
+    }
+    .practice-yt-play--close svg {
+      width: 14px;
+      height: 14px;
     }
     .practice-yt-play.is-coach-target,
     .practice-tabs.is-coach-target,
@@ -1920,7 +2125,7 @@
             pad: 8,
             shape: "pill",
             align: "end",
-            html: "<p>Press <strong>Play practice video</strong> to start.</p>",
+            html: "<p>Press <strong>Play Video</strong> to start.</p>",
             getEl: function () { return document.getElementById("practice-yt-play"); },
           });
         }
@@ -2909,7 +3114,14 @@
       function autosizeLineInput(el) {
         if (!el) return;
         el.style.height = "auto";
-        el.style.height = Math.max(36, el.scrollHeight) + "px";
+        var minH = 36;
+        if (document.documentElement.getAttribute("data-theme") === "paper") {
+          minH = 28;
+          var h = Math.max(minH, el.scrollHeight);
+          el.style.height = (Math.ceil(h / 28) * 28) + "px";
+          return;
+        }
+        el.style.height = Math.max(minH, el.scrollHeight) + "px";
       }
 
       function applyBlockMutation(mutator) {
@@ -3463,11 +3675,13 @@
         const ytPlaying = !!(ytId && playingYoutubeId === ytId);
         const playBtn = ytId
           ? (
-              '<button type="button" class="practice-yt-play' + (ytPlaying ? " is-on" : "") + '" id="practice-yt-play" ' +
+              '<button type="button" class="practice-yt-play' + (ytPlaying ? " is-on practice-yt-play--close" : "") + '" id="practice-yt-play" ' +
                 'aria-pressed="' + (ytPlaying ? "true" : "false") + '" ' +
-                'aria-label="' + (ytPlaying ? "Close practice video" : "Play practice video") + '">' +
-                '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="8 5 19 12 8 19 8 5"/></svg>' +
-                (ytPlaying ? "Close practice video" : "Play practice video") +
+                'aria-label="' + (ytPlaying ? "Close video" : "Play Video") + '">' +
+                (ytPlaying
+                  ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+                  : ('<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="8 5 19 12 8 19 8 5"/></svg>' +
+                     "Play Video")) +
               "</button>"
             )
           : "";
