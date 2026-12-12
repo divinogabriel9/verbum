@@ -392,31 +392,41 @@
     .practice-theme-select-wrap {
       position: relative;
       flex: 0 0 auto;
+      display: inline-flex;
+      width: fit-content;
+      max-width: 100%;
     }
     .practice-theme-select {
       appearance: none;
       -webkit-appearance: none;
+      box-sizing: border-box;
+      width: auto;
+      min-width: 0;
+      max-width: 100%;
       min-height: 36px;
+      height: 36px;
       border: 1px solid var(--line);
       border-radius: 10px;
       background: var(--card);
       color: var(--ink);
       font: inherit;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 650;
-      padding: 0 28px 0 10px;
+      line-height: 1;
+      padding: 0 1.35rem 0 0.55rem;
+      field-sizing: content;
       cursor: pointer;
     }
     .practice-theme-select-wrap::after {
       content: "";
       position: absolute;
-      right: 10px;
+      right: 0.45rem;
       top: 50%;
-      width: 6px;
-      height: 6px;
-      border-right: 2px solid var(--muted);
-      border-bottom: 2px solid var(--muted);
-      transform: translateY(-60%) rotate(45deg);
+      width: 5px;
+      height: 5px;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: translateY(-65%) rotate(45deg);
       pointer-events: none;
     }
     .practice-theme-select-wrap--float {
@@ -727,7 +737,7 @@
       color: var(--accent);
     }
     .practice-top h1 {
-      margin: 0 0 6px;
+      margin: 0;
       font-size: clamp(1.125rem, 4.5vw, 1.35rem);
       line-height: 1.25;
       letter-spacing: -0.02em;
@@ -738,18 +748,37 @@
       line-height: 1.45;
       color: var(--muted);
     }
+    .practice-top__text #practice-sub {
+      margin: 4px 0 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-width: 0;
+    }
+    #practice-sub .practice-sub__parish {
+      display: block;
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 0.8125rem;
+      line-height: 1.35;
+    }
+    #practice-sub .practice-sub__detail {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
     .practice-top__meta {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 10px;
       margin-top: 6px;
       flex-wrap: wrap;
     }
-    .practice-top__meta #practice-sub {
-      flex: 1 1 auto;
-      min-width: 0;
-      margin: 0;
+    .practice-top__meta:empty {
+      display: none;
     }
     .practice-top__meta-actions {
       flex: 0 0 auto;
@@ -759,8 +788,79 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-    .practice-top__meta-actions .practice-leaflet-link {
+    .practice-top__leader-col {
       flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      min-width: 0;
+    }
+    .practice-top__leader-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .practice-top__leader-row .practice-theme-select-wrap {
+      flex: 0 0 auto;
+    }
+    .practice-top__leader-row .practice-top__action {
+      flex: 0 0 auto;
+      width: auto;
+      min-height: 36px;
+      white-space: nowrap;
+    }
+    .practice-top__leader-col .practice-leaflet-link {
+      width: 100%;
+      min-height: 36px;
+      justify-content: center;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .practice-leaflet-confirm-overlay {
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      padding-bottom: calc(20px + var(--safe-bottom));
+    }
+    .practice-leaflet-confirm-sheet {
+      width: min(100%, 300px);
+      max-height: none;
+      overflow: visible;
+      padding: 22px 20px 18px;
+      text-align: center;
+    }
+    .practice-leaflet-confirm-sheet h2 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+    }
+    .practice-leaflet-confirm-sheet > p {
+      margin: 0 0 18px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .practice-leaflet-confirm-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 0;
+    }
+    .practice-leaflet-confirm-actions .practice-top__action,
+    .practice-leaflet-confirm-actions .practice-member-close {
+      margin: 0;
+      width: 100%;
+      min-height: 44px;
+      border-radius: 11px;
+      font-size: 0.875rem;
+      font-weight: 650;
+    }
+    .practice-leaflet-confirm-actions .practice-member-close {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
     }
     .practice-leaflet-switch {
       flex: 0 0 auto;
@@ -1790,33 +1890,37 @@
     <header class="practice-top" id="practice-top" hidden>
       <div class="practice-top__row">
         <div class="practice-top__text">
-      <p class="practice-top__eyebrow">Choir practice</p>
-      <h1 id="practice-title">Upcoming Mass</h1>
+          <p class="practice-top__eyebrow">Choir practice</p>
+          <h1 id="practice-title">Upcoming Mass</h1>
+          <p id="practice-sub"></p>
         </div>
         <div class="practice-top__actions">
-          <label class="practice-theme-select-wrap" title="Theme">
-            <select id="practice-theme-select" class="practice-theme-select" aria-label="Theme">
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="paper">Paper</option>
-              <option value="paper-dark">Dark paper</option>
-            </select>
-          </label>
           <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-send-member" hidden>Send to Mass</button>
-          <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-leader-mode" hidden>Leader mode</button>
+          <div class="practice-top__leader-col">
+            <div class="practice-top__leader-row">
+              <label class="practice-theme-select-wrap" title="Theme">
+                <select id="practice-theme-select" class="practice-theme-select" aria-label="Theme">
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="paper">Paper</option>
+                  <option value="paper-dark">Dark paper</option>
+                </select>
+              </label>
+              <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-leader-mode" hidden>Leader mode</button>
+            </div>
+            <a class="practice-top__action practice-top__action--secondary practice-leaflet-link" id="practice-leaflet-link" href="#" hidden aria-disabled="true">View A4 leaflet</a>
+          </div>
           <button type="button" class="practice-top__action practice-top__action--secondary" id="practice-library-action" hidden>Save to library</button>
           <button type="button" class="practice-top__action" id="practice-lead-action" hidden>Edit</button>
         </div>
       </div>
       <div class="practice-top__meta">
-      <p id="practice-sub"></p>
         <div class="practice-top__meta-actions">
           <label class="practice-leaflet-switch" id="practice-leaflet-switch" hidden title="Show A4 leaflet to choir">
             <span>A4</span>
             <span class="practice-leaflet-switch__track" aria-hidden="true"></span>
             <input type="checkbox" id="practice-leaflet-enabled" />
           </label>
-          <a class="practice-top__action practice-top__action--secondary practice-leaflet-link" id="practice-leaflet-link" href="#" hidden aria-disabled="true">View A4 leaflet</a>
           <div class="practice-presence" id="practice-presence" hidden aria-live="polite">
             <span class="practice-presence__dot" aria-hidden="true"></span>
             <span id="practice-presence-label">1 online</span>
@@ -1878,6 +1982,17 @@
         <div class="practice-add-section-actions">
           <button type="button" class="practice-member-close" id="practice-add-section-cancel">Cancel</button>
           <button type="button" class="practice-top__action" id="practice-add-section-submit">Add section</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="practice-member-overlay practice-leaflet-confirm-overlay" id="practice-leaflet-confirm-overlay" hidden>
+      <div class="practice-member-sheet practice-leaflet-confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="practice-leaflet-confirm-title">
+        <h2 id="practice-leaflet-confirm-title">Open A4 leaflet?</h2>
+        <p>This opens the Mass leaflet PDF in a new tab.</p>
+        <div class="practice-leaflet-confirm-actions">
+          <button type="button" class="practice-top__action" id="practice-leaflet-confirm-view">View</button>
+          <button type="button" class="practice-member-close" id="practice-leaflet-confirm-cancel">Cancel</button>
         </div>
       </div>
     </div>
@@ -2498,15 +2613,24 @@
         );
       }
 
+      function renderPracticeSub(subEl) {
+        if (!subEl) return;
+        const parish = String(state.meta.parish_name || "").trim();
+        const detail = [];
+        if (state.meta.mass_date) detail.push(formatDate(state.meta.mass_date));
+        if (state.meta.celebrant) detail.push(String(state.meta.celebrant || "").trim());
+        const detailLine = detail.filter(Boolean).join(" · ");
+        let html = "";
+        if (parish) html += '<span class="practice-sub__parish">' + esc(parish) + "</span>";
+        if (detailLine) html += '<span class="practice-sub__detail">' + esc(detailLine) + "</span>";
+        subEl.innerHTML = html;
+      }
+
       function refreshMetaChromeFromState() {
-        const bits = [];
-        if (state.meta.parish_name) bits.push(esc(state.meta.parish_name));
-        if (state.meta.mass_date) bits.push(formatDate(state.meta.mass_date));
-        if (state.meta.celebrant) bits.push(esc(state.meta.celebrant));
         const titleEl = document.getElementById("practice-title");
         const subEl = document.getElementById("practice-sub");
         if (titleEl) titleEl.textContent = state.meta.mass_title || "Upcoming Mass";
-        if (subEl) subEl.textContent = bits.join(" · ");
+        renderPracticeSub(subEl);
       }
 
       function readMetaEditFields() {
@@ -2733,21 +2857,29 @@
         }
       }
 
-      function openPracticeLeaflet(ev) {
-        if (ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
+      const leafletConfirmOverlay = document.getElementById("practice-leaflet-confirm-overlay");
+      const leafletConfirmCancel = document.getElementById("practice-leaflet-confirm-cancel");
+      const leafletConfirmView = document.getElementById("practice-leaflet-confirm-view");
+
+      function closeLeafletConfirm() {
+        if (leafletConfirmOverlay) leafletConfirmOverlay.hidden = true;
+      }
+
+      function openLeafletConfirm() {
+        if (!leafletConfirmOverlay) return;
+        leafletConfirmOverlay.hidden = false;
+        if (leafletConfirmView) {
+          requestAnimationFrame(function () { leafletConfirmView.focus(); });
         }
-        if (!leafletLink || leafletLink.hidden || leafletLink.classList.contains("is-disabled")) {
-          return;
-        }
+      }
+
+      function openPracticeLeafletPdf() {
         const proxy = practiceLeafletHref();
         if (!proxy) {
           clearLeafletUi("A4 leaflet is not available");
           return;
         }
-        // One open path only — never also follow <a target=_blank> (that opened two tabs).
-        leafletLink.href = proxy;
+        if (leafletLink) leafletLink.href = proxy;
         try {
           const opened = window.open(proxy, "_blank", "noopener,noreferrer");
           if (opened) {
@@ -2759,8 +2891,37 @@
         }
         showSyncToast("Allow pop-ups to open the A4 leaflet");
       }
+
+      function onPracticeLeafletClick(ev) {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        if (!leafletLink || leafletLink.hidden || leafletLink.classList.contains("is-disabled")) {
+          return;
+        }
+        if (!practiceLeafletHref()) {
+          clearLeafletUi("A4 leaflet is not available");
+          return;
+        }
+        openLeafletConfirm();
+      }
       if (leafletLink) {
-        leafletLink.addEventListener("click", openPracticeLeaflet);
+        leafletLink.addEventListener("click", onPracticeLeafletClick);
+      }
+      if (leafletConfirmCancel) {
+        leafletConfirmCancel.addEventListener("click", closeLeafletConfirm);
+      }
+      if (leafletConfirmView) {
+        leafletConfirmView.addEventListener("click", function () {
+          closeLeafletConfirm();
+          openPracticeLeafletPdf();
+        });
+      }
+      if (leafletConfirmOverlay) {
+        leafletConfirmOverlay.addEventListener("click", function (ev) {
+          if (ev.target === leafletConfirmOverlay) closeLeafletConfirm();
+        });
       }
 
       function stopSeatHeartbeat() {
@@ -3850,13 +4011,8 @@
           return;
         }
 
-        const bits = [];
-        if (state.meta.parish_name) bits.push(esc(state.meta.parish_name));
-        if (state.meta.mass_date) bits.push(formatDate(state.meta.mass_date));
-        if (state.meta.celebrant) bits.push(esc(state.meta.celebrant));
-
         document.getElementById("practice-title").textContent = state.meta.mass_title || "Upcoming Mass";
-        document.getElementById("practice-sub").textContent = bits.join(" · ");
+        renderPracticeSub(document.getElementById("practice-sub"));
         top.hidden = false;
         setPracticeChromeReady(true);
         if (state.isLeader) {
