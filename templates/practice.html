@@ -83,17 +83,17 @@
     }
     html[data-theme="paper"] {
       color-scheme: light;
-      --bg: #efe6d4;
-      --bg-deep: #e4d8c2;
-      --ink: #2c2418;
-      --muted: #6e604c;
+      --bg: #f7f7f5;
+      --bg-deep: #efefec;
+      --ink: #1f1f1c;
+      --muted: #6b6b66;
       --accent: #8f3d2c;
-      --card: #f7f0e2;
-      --line: #d7c9b0;
-      --surface-soft: #f3ead9;
-      --surface-disabled: #e8dcc8;
-      --toast-bg: #2c2418;
-      --toast-ink: #f7f0e2;
+      --card: #ffffff;
+      --line: #e4e4e0;
+      --surface-soft: #fafafa;
+      --surface-disabled: #f0f0ed;
+      --toast-bg: #1f1f1c;
+      --toast-ink: #ffffff;
       --voice-man: #0f6b78;
       --voice-woman: #9a2f7a;
       --voice-man-bg: transparent;
@@ -108,10 +108,10 @@
       --paper-gutter: 1.15rem;
       --paper-text-inset: calc(var(--paper-gutter) + 0.35rem);
       --lyrics-leading: var(--paper-rule);
-      --paper-page: #f3e6c8;
-      --paper-chrome: color-mix(in srgb, #fff8e8 72%, transparent);
-      --paper-margin-color: rgba(176, 64, 48, 0.34);
-      --paper-rule-color: rgba(90, 130, 170, 0.36);
+      --paper-page: #fbfbfa;
+      --paper-chrome: color-mix(in srgb, #ffffff 86%, transparent);
+      --paper-margin-color: rgba(176, 64, 48, 0.28);
+      --paper-rule-color: rgba(90, 130, 170, 0.28);
       --paper-highlight: rgba(255, 221, 72, 0.48);
       --paper-highlight-chorus: rgba(255, 176, 64, 0.42);
       --paper-highlight-man: rgba(120, 210, 220, 0.42);
@@ -881,6 +881,73 @@
       background: color-mix(in srgb, var(--accent) 14%, var(--card));
       border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
       color: var(--accent);
+    }
+    .practice-tab--add {
+      border-style: dashed;
+      color: var(--muted);
+      background: transparent;
+    }
+    .practice-tab--add:hover {
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+    }
+    .practice-song-head__slot-edit {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+    }
+    .practice-song-head__slot-edit label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .practice-slot-label-input {
+      flex: 1 1 10rem;
+      min-width: 0;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 650;
+      padding: 0 10px;
+    }
+    .practice-slot-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 0;
+    }
+    .practice-slot-preset {
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .practice-slot-preset.is-active,
+    .practice-slot-preset:hover {
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, var(--card));
+    }
+    .practice-add-section-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
     }
     .practice-scroll {
       flex: 1 1 auto;
@@ -1749,7 +1816,7 @@
             <span class="practice-leaflet-switch__track" aria-hidden="true"></span>
             <input type="checkbox" id="practice-leaflet-enabled" />
           </label>
-          <a class="practice-top__action practice-top__action--secondary practice-leaflet-link" id="practice-leaflet-link" href="#" target="_blank" rel="noopener noreferrer" hidden aria-disabled="true">View A4 leaflet</a>
+          <a class="practice-top__action practice-top__action--secondary practice-leaflet-link" id="practice-leaflet-link" href="#" hidden aria-disabled="true">View A4 leaflet</a>
           <div class="practice-presence" id="practice-presence" hidden aria-live="polite">
             <span class="practice-presence__dot" aria-hidden="true"></span>
             <span id="practice-presence-label">1 online</span>
@@ -1796,6 +1863,21 @@
         <div class="practice-library-confirm-actions">
           <button type="button" class="practice-member-close" id="practice-library-confirm-cancel">Cancel</button>
           <button type="button" class="practice-top__action" id="practice-library-confirm-submit" disabled>Submit for approval</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="practice-member-overlay" id="practice-add-section-overlay" hidden>
+      <div class="practice-member-sheet" role="dialog" aria-modal="true" aria-labelledby="practice-add-section-title">
+        <h2 id="practice-add-section-title">Add song section</h2>
+        <p>Pick a Mass part or type your own label.</p>
+        <label for="practice-add-section-label" class="practice-library-confirm-label">Section label</label>
+        <input type="text" id="practice-add-section-label" class="practice-library-confirm-input" list="practice-slot-label-options" maxlength="120" autocomplete="off" placeholder="e.g. Communion 2" />
+        <datalist id="practice-slot-label-options"></datalist>
+        <div class="practice-slot-presets" id="practice-add-section-presets" role="group" aria-label="Common sections"></div>
+        <div class="practice-add-section-actions">
+          <button type="button" class="practice-member-close" id="practice-add-section-cancel">Cancel</button>
+          <button type="button" class="practice-top__action" id="practice-add-section-submit">Add section</button>
         </div>
       </div>
     </div>
@@ -2652,31 +2734,30 @@
       }
 
       function openPracticeLeaflet(ev) {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
         if (!leafletLink || leafletLink.hidden || leafletLink.classList.contains("is-disabled")) {
-          if (ev) ev.preventDefault();
           return;
         }
         const proxy = practiceLeafletHref();
         if (!proxy) {
-          if (ev) ev.preventDefault();
           clearLeafletUi("A4 leaflet is not available");
           return;
         }
-        // Real navigation with target=_blank → new/external browser tab (not a blob popup).
+        // One open path only — never also follow <a target=_blank> (that opened two tabs).
         leafletLink.href = proxy;
-        leafletLink.target = "_blank";
-        leafletLink.rel = "noopener noreferrer";
         try {
           const opened = window.open(proxy, "_blank", "noopener,noreferrer");
           if (opened) {
-            if (ev) ev.preventDefault();
             try { opened.opener = null; } catch (_e) { /* ignore */ }
             return;
           }
         } catch (_err) {
-          /* fall through to native <a target=_blank> */
+          /* popup blocked */
         }
-        // If the popup was blocked, allow the anchor's default new-tab navigation.
+        showSyncToast("Allow pop-ups to open the A4 leaflet");
       }
       if (leafletLink) {
         leafletLink.addEventListener("click", openPracticeLeaflet);
@@ -2835,10 +2916,140 @@
         syncLeadChrome();
       }
 
+      const PRACTICE_SLOT_PRESETS = [
+        { key: "entrance", label: "Entrance" },
+        { key: "offertory", label: "Offertory" },
+        { key: "communion_1", label: "Communion 1" },
+        { key: "communion_2", label: "Communion 2" },
+        { key: "communion_3", label: "Communion 3" },
+        { key: "communion_4", label: "Communion 4" },
+        { key: "communion_5", label: "Communion 5" },
+        { key: "recessional", label: "Recessional" },
+      ];
+
+      const addSectionOverlay = document.getElementById("practice-add-section-overlay");
+      const addSectionLabel = document.getElementById("practice-add-section-label");
+      const addSectionPresets = document.getElementById("practice-add-section-presets");
+      const addSectionCancel = document.getElementById("practice-add-section-cancel");
+      const addSectionSubmit = document.getElementById("practice-add-section-submit");
+      const slotLabelOptions = document.getElementById("practice-slot-label-options");
+      let addSectionPresetKey = "";
+
+      function fillSlotLabelOptions() {
+        if (!slotLabelOptions) return;
+        slotLabelOptions.innerHTML = PRACTICE_SLOT_PRESETS.map(function (p) {
+          return '<option value="' + esc(p.label) + '"></option>';
+        }).join("");
+      }
+      fillSlotLabelOptions();
+
+      function slugSlotKey(label) {
+        const base = String(label || "song")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_")
+          .replace(/^_+|_+$/g, "")
+          .slice(0, 40) || "song";
+        return nextAvailableSlotKey(base);
+      }
+
+      function nextAvailableSlotKey(base) {
+        const used = {};
+        (state.songs || []).forEach(function (s) {
+          const k = String((s && s.slot_key) || "").trim();
+          if (k) used[k] = true;
+        });
+        const root = String(base || "song").trim() || "song";
+        if (!used[root]) return root;
+        let i = 2;
+        while (used[root + "_" + i]) i += 1;
+        return root + "_" + i;
+      }
+
+      function closeAddSectionOverlay() {
+        if (addSectionOverlay) addSectionOverlay.hidden = true;
+        addSectionPresetKey = "";
+      }
+
+      function openAddSectionOverlay() {
+        if (!state.isLeader || !state.editing) return;
+        if ((state.songs || []).length >= 24) {
+          showSyncToast("Maximum of 24 songs reached");
+          return;
+        }
+        addSectionPresetKey = "";
+        if (addSectionLabel) addSectionLabel.value = "";
+        if (addSectionPresets) {
+          addSectionPresets.innerHTML = PRACTICE_SLOT_PRESETS.map(function (p) {
+            return (
+              '<button type="button" class="practice-slot-preset" data-slot-key="' + esc(p.key) + '" data-slot-label="' + esc(p.label) + '">' +
+                esc(p.label) +
+              "</button>"
+            );
+          }).join("");
+          addSectionPresets.querySelectorAll("[data-slot-key]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              addSectionPresetKey = String(btn.getAttribute("data-slot-key") || "");
+              if (addSectionLabel) addSectionLabel.value = String(btn.getAttribute("data-slot-label") || "");
+              addSectionPresets.querySelectorAll(".practice-slot-preset").forEach(function (el) {
+                el.classList.toggle("is-active", el === btn);
+              });
+            });
+          });
+        }
+        if (addSectionOverlay) addSectionOverlay.hidden = false;
+        if (addSectionLabel) {
+          requestAnimationFrame(function () { addSectionLabel.focus(); });
+        }
+      }
+
+      function addPracticeSongSection(label, slotKeyHint) {
+        const cleanLabel = String(label || "").trim().slice(0, 120);
+        if (!cleanLabel) {
+          showSyncToast("Enter a section label");
+          return false;
+        }
+        if ((state.songs || []).length >= 24) {
+          showSyncToast("Maximum of 24 songs reached");
+          return false;
+        }
+        flushCurrentSongEdits();
+        const preset = PRACTICE_SLOT_PRESETS.find(function (p) {
+          return p.key === slotKeyHint || p.label.toLowerCase() === cleanLabel.toLowerCase();
+        });
+        const slotKey = nextAvailableSlotKey((preset && preset.key) || slotKeyHint || slugSlotKey(cleanLabel));
+        const song = {
+          slot_key: slotKey,
+          slot_label: cleanLabel,
+          section: "",
+          hymn_id: "practice-" + slotKey,
+          title: "New song",
+          author: "",
+          language: "",
+          lyrics: "\n",
+          blocks: [{
+            id: "b0",
+            kind: "verse",
+            label: "Verse",
+            body: "",
+            enabled: true,
+            voices: [],
+          }],
+        };
+        state.songs.push(song);
+        state.index = state.songs.length - 1;
+        setDirty(true);
+        closeAddSectionOverlay();
+        rebuildSongTabs();
+        renderCurrentSong();
+        showSyncToast("Added " + cleanLabel);
+        return true;
+      }
+
       function enterEditMode() {
         if (!state.isLeader || state.editing) return;
         state.editing = true;
         setDirty(false);
+        rebuildSongTabs();
         renderCurrentSong();
         syncLeadChrome();
         void ensurePracticeCatalog();
@@ -2846,8 +3057,10 @@
 
       function exitEditMode() {
         closeSongPicker();
+        closeAddSectionOverlay();
         state.editing = false;
         setDirty(false);
+        rebuildSongTabs();
         renderCurrentSong();
         syncLeadChrome();
       }
@@ -3660,20 +3873,7 @@
         if (state.isLeader) startSeatHeartbeat();
         else stopSeatHeartbeat();
 
-        tabs.innerHTML = "";
-        tabs.hidden = songs.length < 2;
-        songs.forEach(function (song, i) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "practice-tab" + (i === state.index ? " is-active" : "");
-          btn.textContent = song.slot_label || song.title || ("Song " + (i + 1));
-          btn.addEventListener("click", function () {
-            if (i === state.index) return;
-            if (state.editing) flushCurrentSongEdits();
-            switchPracticeTab(i);
-          });
-          tabs.appendChild(btn);
-        });
+        rebuildSongTabs();
 
         syncPracticePresence(data && data.active_now);
             renderCurrentSong();
@@ -3799,9 +3999,44 @@
         return sections;
       }
 
+      function rebuildSongTabs() {
+        if (!tabs) return;
+        const songs = state.songs || [];
+        tabs.innerHTML = "";
+        const showTabs = songs.length > 1 || !!(state.isLeader && state.editing);
+        tabs.hidden = !showTabs;
+        songs.forEach(function (song, i) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "practice-tab" + (i === state.index ? " is-active" : "");
+          btn.textContent = song.slot_label || song.title || ("Song " + (i + 1));
+          btn.addEventListener("click", function () {
+            if (i === state.index) return;
+            if (state.editing) flushCurrentSongEdits();
+            switchPracticeTab(i);
+          });
+          tabs.appendChild(btn);
+        });
+        if (state.isLeader && state.editing && songs.length < 24) {
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "practice-tab practice-tab--add";
+          addBtn.textContent = "+ Add section";
+          addBtn.addEventListener("click", function () {
+            openAddSectionOverlay();
+          });
+          tabs.appendChild(addBtn);
+        }
+      }
+
       function syncSongTabs() {
         const songs = state.songs || [];
-        document.querySelectorAll(".practice-tab").forEach(function (el, i) {
+        const songTabs = tabs ? tabs.querySelectorAll(".practice-tab:not(.practice-tab--add)") : [];
+        if (!songTabs.length || songTabs.length !== songs.length) {
+          rebuildSongTabs();
+          return;
+        }
+        songTabs.forEach(function (el, i) {
           const song = songs[i];
           if (song) el.textContent = song.slot_label || song.title || ("Song " + (i + 1));
           el.classList.toggle("is-active", i === state.index);
@@ -3992,9 +4227,17 @@
               "</div>"
             )
           : "";
+        const slotBlock = state.editing
+          ? (
+              '<div class="practice-song-head__slot-edit">' +
+                '<label for="practice-slot-label">Section</label>' +
+                '<input type="text" id="practice-slot-label" class="practice-slot-label-input" list="practice-slot-label-options" maxlength="120" value="' + esc(song.slot_label || "") + '" placeholder="Entrance, Communion…" autocomplete="off" />' +
+              "</div>"
+            )
+          : ('<p class="practice-song-head__slot">' + esc(song.slot_label || "Song") + "</p>");
         root.innerHTML =
           '<div class="practice-song-head">' +
-            '<p class="practice-song-head__slot">' + esc(song.slot_label || "Song") + '</p>' +
+            slotBlock +
             '<div class="practice-song-head__title-row">' +
               titleBlock +
               playBtn +
@@ -4005,6 +4248,16 @@
           renderPracticeLyrics(song);
 
         bindEditHandlers();
+        const slotLabelInput = document.getElementById("practice-slot-label");
+        if (slotLabelInput) {
+          slotLabelInput.addEventListener("input", function () {
+            const songNow = state.songs[state.index];
+            if (!songNow) return;
+            songNow.slot_label = String(slotLabelInput.value || "").trim().slice(0, 120);
+            setDirty(true);
+            syncSongTabs();
+          });
+        }
         const ytPlay = document.getElementById("practice-yt-play");
         if (ytPlay && ytId) {
           ytPlay.addEventListener("click", function (ev) {
@@ -4108,6 +4361,7 @@
           const payload = {
             hymn_id: song.hymn_id || "",
             slot_key: song.slot_key || "",
+            slot_label: song.slot_label || "",
             title: song.title || "",
             author: song.author || "",
             language: song.language || "",
@@ -4295,6 +4549,7 @@
           if (keepEditing) state.editing = true;
           refreshMetaChromeFromState();
           showSyncToast("Synced to choir");
+          rebuildSongTabs();
           renderCurrentSong();
           syncLeadChrome();
           syncLeafletLink();
@@ -4346,6 +4601,7 @@
           applyPracticePayload(data, { resetDirty: true });
           state.editing = wasEditing && state.isLeader;
           state.index = Math.min(keepIndex, Math.max(0, state.songs.length - 1));
+          rebuildSongTabs();
           renderCurrentSong();
           syncLeadChrome();
           syncLeafletLink();
@@ -4477,6 +4733,41 @@
       if (libraryOverlay) {
         libraryOverlay.addEventListener("click", function (ev) {
           if (ev.target === libraryOverlay) closeLibraryConfirm();
+        });
+      }
+      if (addSectionCancel) {
+        addSectionCancel.addEventListener("click", closeAddSectionOverlay);
+      }
+      if (addSectionSubmit) {
+        addSectionSubmit.addEventListener("click", function () {
+          addPracticeSongSection(
+            addSectionLabel ? addSectionLabel.value : "",
+            addSectionPresetKey
+          );
+        });
+      }
+      if (addSectionLabel) {
+        addSectionLabel.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            addPracticeSongSection(addSectionLabel.value, addSectionPresetKey);
+          } else if (ev.key === "Escape") {
+            ev.preventDefault();
+            closeAddSectionOverlay();
+          }
+        });
+        addSectionLabel.addEventListener("input", function () {
+          addSectionPresetKey = "";
+          if (addSectionPresets) {
+            addSectionPresets.querySelectorAll(".practice-slot-preset").forEach(function (el) {
+              el.classList.remove("is-active");
+            });
+          }
+        });
+      }
+      if (addSectionOverlay) {
+        addSectionOverlay.addEventListener("click", function (ev) {
+          if (ev.target === addSectionOverlay) closeAddSectionOverlay();
         });
       }
       void refreshPracticeAuth();

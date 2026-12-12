@@ -1169,6 +1169,7 @@ def update_practice_share_lyrics(
 
     parish_id = str(row.get("parish_id") or "").strip() or None
     by_slot: dict[str, dict[str, Any]] = {}
+    slot_order: list[str] = []
     for raw in songs_update:
         if not isinstance(raw, dict):
             continue
@@ -1181,9 +1182,10 @@ def update_practice_share_lyrics(
         author = str(raw.get("author") or "").strip()
         language = str(raw.get("language") or "").strip()
         section = str(raw.get("section") or "").strip().lower()
+        slot_label = str(raw.get("slot_label") or "").strip()[:120]
 
         # If hymn changed but blocks/lyrics missing, resolve from catalog + parish.
-        if hymn_id and not blocks:
+        if hymn_id and not blocks and not hymn_id.startswith("practice-"):
             resolved = resolve_practice_song(
                 parish_id=parish_id,
                 hymn_id=hymn_id,
@@ -1197,6 +1199,7 @@ def update_practice_share_lyrics(
                 "author": resolved.get("author") or "",
                 "language": resolved.get("language") or "",
                 "section": resolved.get("section") or section,
+                "slot_label": slot_label,
                 "blocks": resolved.get("blocks") or [],
                 "lyrics": resolved.get("lyrics") or "",
             }
@@ -1207,18 +1210,33 @@ def update_practice_share_lyrics(
             )
             if yt:
                 by_slot[slot].update(yt)
+            if slot not in slot_order:
+                slot_order.append(slot)
             continue
 
+        # Allow empty starter blocks for newly added practice sections.
         if not blocks:
-            continue
+            blocks = [
+                {
+                    "id": "b0",
+                    "kind": "verse",
+                    "label": "Verse",
+                    "body": "",
+                    "enabled": True,
+                    "voices": [],
+                }
+            ]
+        if not hymn_id:
+            hymn_id = f"practice-{slot}"[:120]
         by_slot[slot] = {
             "hymn_id": hymn_id,
-            "title": title,
+            "title": title or (slot_label or "New song"),
             "author": author,
             "language": language,
             "section": section,
+            "slot_label": slot_label,
             "blocks": blocks,
-            "lyrics": _lyrics_from_blocks(blocks, include_disabled=True),
+            "lyrics": _lyrics_from_blocks(blocks, include_disabled=True) or "\n",
         }
         yt = _youtube_public_fields(
             raw.get("youtube_id"),
@@ -1227,9 +1245,17 @@ def update_practice_share_lyrics(
         )
         if yt:
             by_slot[slot].update(yt)
+        if slot not in slot_order:
+            slot_order.append(slot)
 
     if not by_slot:
         return {"ok": False, "error": "No lyric blocks to save."}
+
+    existing_slots = {
+        str(song.get("slot_key") or "").strip()
+        for song in snapshot
+        if isinstance(song, dict) and str(song.get("slot_key") or "").strip()
+    }
 
     new_snapshot: list[dict[str, Any]] = []
     for song in snapshot:
@@ -1250,8 +1276,10 @@ def update_practice_share_lyrics(
                 item["language"] = patch.get("language") or ""
             if patch.get("section"):
                 item["section"] = patch["section"]
+            if patch.get("slot_label"):
+                item["slot_label"] = str(patch.get("slot_label") or "").strip()[:120]
             item["blocks"] = patch["blocks"]
-            item["lyrics"] = patch["lyrics"]
+            item["lyrics"] = patch["lyrics"] or "\n"
             new_hymn = str(patch.get("hymn_id") or item.get("hymn_id") or old_hymn)
             yt = _youtube_public_fields(
                 patch.get("youtube_id"),
@@ -1263,6 +1291,41 @@ def update_practice_share_lyrics(
                 item.pop("youtube_id", None)
                 item.pop("youtube_url", None)
         new_snapshot.append(item)
+
+    # Leaders may add new Mass sections (Communion, custom labels, etc.).
+    for slot in slot_order:
+        if slot in existing_slots:
+            continue
+        if len(new_snapshot) >= _MAX_SONGS:
+            break
+        patch = by_slot.get(slot)
+        if not patch:
+            continue
+        label = str(patch.get("slot_label") or "").strip() or "Song"
+        title = format_song_title_case(str(patch.get("title") or label).strip() or "New song")
+        new_snapshot.append(
+            _ensure_song_blocks(
+                {
+                    "slot_key": slot,
+                    "slot_label": label,
+                    "section": str(patch.get("section") or "").strip().lower(),
+                    "hymn_id": str(patch.get("hymn_id") or f"practice-{slot}")[:120],
+                    "title": title,
+                    "author": str(patch.get("author") or "").strip(),
+                    "language": str(patch.get("language") or "").strip(),
+                    "blocks": patch.get("blocks") or [],
+                    "lyrics": patch.get("lyrics") or "\n",
+                    **(
+                        {
+                            "youtube_id": patch["youtube_id"],
+                            "youtube_url": patch["youtube_url"],
+                        }
+                        if patch.get("youtube_id")
+                        else {}
+                    ),
+                }
+            )
+        )
 
     tok = (token or "").strip()
     if supabase_enabled():

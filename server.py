@@ -2188,6 +2188,7 @@ class PracticeLyricBlockBody(BaseModel):
 class PracticeLyricSongUpdateBody(BaseModel):
     hymn_id: str = Field(..., max_length=120)
     slot_key: str = Field("", max_length=64)
+    slot_label: str = Field("", max_length=120)
     title: str = Field("", max_length=240)
     author: str = Field("", max_length=240)
     language: str = Field("", max_length=64)
