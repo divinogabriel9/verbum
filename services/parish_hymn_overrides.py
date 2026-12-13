@@ -191,7 +191,16 @@ def save_override(
         }
     except Exception as exc:
         logger.warning("parish hymn override save failed: %s", exc)
-        return {"ok": False, "error": str(exc)[:200]}
+        detail = str(exc)
+        if "parish_hymn_overrides_section_check" in detail or "23514" in detail:
+            return {
+                "ok": False,
+                "error": (
+                    f"Section “{sec}” is not allowed for parish songs yet. "
+                    "Choose Entrance, Offertory, Communion, Recessional, Meditation, or Psalms."
+                ),
+            }
+        return {"ok": False, "error": detail[:200]}
 
 
 def save_parish_original_song(
