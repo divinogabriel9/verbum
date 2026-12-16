@@ -1880,7 +1880,7 @@ class GenerateBody(BaseModel):
     )
     slide_kinds: Optional[list[str]] = Field(
         None,
-        description="Superadmin only. When set, generate only these slide kinds instead of the full Mass.",
+        description="When set, generate only these slide kinds instead of the full Mass.",
     )
 
     @model_validator(mode="after")
@@ -6352,13 +6352,10 @@ def api_generate(
     UI sits at ~62%. Optional half-fold A4 leaflet PDF via ``include_leaflet``.
     """
     print(f"[generate] start date={body.date!r}", flush=True)
-    from services.membership_config import is_superadmin_user
     from services.slide_kinds import normalize_slide_kinds
 
     wanted_kinds = normalize_slide_kinds(body.slide_kinds)
     if body.slide_kinds:
-        if not session or not is_superadmin_user(session.user):
-            raise HTTPException(status_code=403, detail="Partial slide generate is limited to superadmin.")
         if not wanted_kinds:
             raise HTTPException(status_code=400, detail="Choose at least one valid slide to generate.")
     slide_kinds_payload = sorted(wanted_kinds) if wanted_kinds else None

@@ -960,9 +960,10 @@ def _pick_downloaded_video(dest_dir: Path) -> Path:
 
 
 def _download_video_attempts() -> list[dict[str, Any]]:
+    # H.264 + AAC first. PowerPoint cannot play AV1/VP9 even when the file is .mp4.
     fmt = (
-        f"bv*[height<={INSTRUMENTAL_MAX_HEIGHT}][ext=mp4]+ba[ext=m4a]/"
-        f"b[height<={INSTRUMENTAL_MAX_HEIGHT}][ext=mp4]/"
+        f"bv*[vcodec^=avc1][height<={INSTRUMENTAL_MAX_HEIGHT}]+ba[acodec^=mp4a]/"
+        f"b[vcodec^=avc1][acodec^=mp4a][height<={INSTRUMENTAL_MAX_HEIGHT}]/"
         f"bv*[height<={INSTRUMENTAL_MAX_HEIGHT}]+ba/b[height<={INSTRUMENTAL_MAX_HEIGHT}]/b"
     )
     # Default clients first. Forcing web/ios/android hits YouTube's SABR
@@ -1088,15 +1089,23 @@ def _compress_instrumental_mp4(src: Path, dest: Path) -> Path:
         "-i",
         str(src),
         "-vf",
-        f"scale='min({INSTRUMENTAL_MAX_HEIGHT},iw)':-2",
+        f"scale='trunc(min({INSTRUMENTAL_MAX_HEIGHT},iw)/2)*2':-2,format=yuv420p",
         "-c:v",
         "libx264",
+        "-profile:v",
+        "high",
+        "-level",
+        "4.1",
+        "-pix_fmt",
+        "yuv420p",
         "-preset",
         "veryfast",
         "-crf",
         "28",
         "-c:a",
         "aac",
+        "-ac",
+        "2",
         "-b:a",
         "128k",
         "-movflags",
@@ -1105,7 +1114,8 @@ def _compress_instrumental_mp4(src: Path, dest: Path) -> Path:
     ]
     proc = _run(cmd, timeout=420)
     if proc.returncode != 0 or not dest.is_file() or dest.stat().st_size < 1000:
-        return src
+        err = (proc.stderr or proc.stdout or "ffmpeg failed").strip()
+        raise RuntimeError(err.splitlines()[-1][:240] if err else "Could not convert video for PowerPoint.")
     return dest
 
 
@@ -1137,10 +1147,9 @@ def build_instrumental_video(
         report(84, "saving")
         remuxed = tmp_dir / "instrumental.mp4"
         mp4 = _ensure_mp4(src, remuxed)
-        if mp4.stat().st_size > INSTRUMENTAL_TARGET_BYTES:
-            report(88, "compressing")
-            compressed = tmp_dir / "instrumental_small.mp4"
-            mp4 = _compress_instrumental_mp4(mp4, compressed)
+        report(88, "compressing")
+        compressed = tmp_dir / "instrumental_ppt.mp4"
+        mp4 = _compress_instrumental_mp4(mp4, compressed)
         if mp4.stat().st_size > INSTRUMENTAL_HARD_MAX_BYTES:
             raise RuntimeError(
                 "Downloaded video is too large after compression. Try a shorter instrumental upload."

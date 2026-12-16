@@ -2648,7 +2648,6 @@
           border-top: 1.5px solid currentColor;
           transform: rotate(45deg) translateY(0.12em);
         }
-        body:not(.is-superadmin) .mw-gen-menu__item--sa { display: none !important; }
         .mw-gen-menu {
           position: absolute;
           left: 50%;

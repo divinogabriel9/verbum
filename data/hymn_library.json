@@ -504,13 +504,19 @@
       ],
       "added_at": "2026-07-22T23:58:53.711965+00:00",
       "language": "Tagalog",
-      "updated_at": "2026-12-16T04:48:38.290425+00:00",
+      "updated_at": "2026-12-16T05:48:54.898290+00:00",
       "audio_media": {
         "source": "youtube",
         "basename": "yt:IRQO-mOc2j8",
         "youtube_id": "IRQO-mOc2j8",
         "youtube_url": "https://www.youtube.com/watch?v=IRQO-mOc2j8",
         "display_name": "YouTube"
+      },
+      "video_media": {
+        "basename": "instrumental_entrance_halina_hesus_halina_Cx7WyYmMIyY.mp4",
+        "youtube_id": "Cx7WyYmMIyY",
+        "youtube_url": "https://www.youtube.com/watch?v=Cx7WyYmMIyY",
+        "display_name": "Halina, Hesus, Halina · instrumental"
       },
       "gospel_moods": [
         "solemn"
@@ -524,12 +530,6 @@
         "youtube_url": "https://www.youtube.com/watch?v=IRQO-mOc2j8",
         "display_name": "Halina, Hesus, Halina · 10s",
         "duration_sec": 10
-      },
-      "video_media": {
-        "basename": "instrumental_entrance_halina_hesus_halina_Cx7WyYmMIyY.mp4",
-        "display_name": "Halina, Hesus, Halina · instrumental",
-        "youtube_id": "Cx7WyYmMIyY",
-        "youtube_url": "https://www.youtube.com/watch?v=Cx7WyYmMIyY"
       }
     },
     {
@@ -1177,7 +1177,7 @@
       ],
       "added_at": "2026-07-22T23:58:53.711965+00:00",
       "language": "Tagalog",
-      "updated_at": "2026-12-16T04:49:13.681345+00:00",
+      "updated_at": "2026-12-16T05:53:55.538118+00:00",
       "audio_media": {
         "source": "youtube",
         "basename": "yt:G1JOroiCQfI",
@@ -1185,16 +1185,16 @@
         "youtube_url": "https://www.youtube.com/watch?v=G1JOroiCQfI",
         "display_name": "YouTube"
       },
+      "video_media": {
+        "basename": "instrumental_offertory_paghahandog_ng_sarili_WxXNiLtVrac.mp4",
+        "youtube_id": "WxXNiLtVrac",
+        "youtube_url": "https://www.youtube.com/watch?v=WxXNiLtVrac",
+        "display_name": "Paghahandog Ng Sarili · instrumental"
+      },
       "gospel_moods": [
         "reverent",
         "solemn"
-      ],
-      "video_media": {
-        "basename": "instrumental_offertory_paghahandog_ng_sarili_WxXNiLtVrac.mp4",
-        "display_name": "Paghahandog Ng Sarili · instrumental",
-        "youtube_id": "WxXNiLtVrac",
-        "youtube_url": "https://www.youtube.com/watch?v=WxXNiLtVrac"
-      }
+      ]
     },
     {
       "id": "paghahandog",

@@ -2801,9 +2801,6 @@
               ["recessional", "Recessional hymn"], ["dividers", "Section divider covers"]
             ]]
           ];
-          function isSaGenerate() {
-            return document.body.classList.contains("is-superadmin");
-          }
           function triggerFullGenerate() {
             pendingSlideKinds = null;
             pendingPartialIncludeAiPoster = null;
@@ -2978,7 +2975,6 @@
           if ($('mw-generate')) $('mw-generate').addEventListener('click', function (e) {
             if (validateBeforeGenerate()) return;
             e.preventDefault();
-            // Everyone gets Full presentation + Offline leaflet; Partial stays SA-only via CSS.
             var menu = $('mw-gen-menu');
             setGenMenuOpen(menu ? menu.hidden : true);
           });
@@ -2989,7 +2985,6 @@
             if (validateBeforeGenerate()) return;
             var mode = item.getAttribute("data-mw-gen-mode");
             if (mode === "partial") {
-              if (!isSaGenerate()) return;
               openPartialGenModal();
               return;
             }

@@ -3397,15 +3397,15 @@
         authHeaders = {};
       }
       if (!onProgress) {
-        const fd = new FormData();
-        fd.append("file", file);
+      const fd = new FormData();
+      fd.append("file", file);
         const res = await fetch(endpoint, { method: "POST", headers: authHeaders, body: fd });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const message = data.detail || data.error || res.statusText;
-          throw new Error(typeof message === "string" ? message : JSON.stringify(message));
-        }
-        return data.basename;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const message = data.detail || data.error || res.statusText;
+        throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+      }
+      return data.basename;
       }
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();

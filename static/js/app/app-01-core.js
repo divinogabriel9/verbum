@@ -2285,11 +2285,18 @@
       if (!getMassSectionMedia("video", slot)) {
         ensureSongSlotVideoFromCatalog(slot);
       }
-      if (!getMassSectionMedia("video", slot)) {
+      const hasVideo = !!getMassSectionMedia("video", slot);
+      if (!hasVideo) {
         massSongVideoPickPendingSlot = slot;
         if (typeof notify === "function") {
           notify("Choose or upload a video for this song, then Video mode will apply.", "info");
         }
+        await openMassMediaPickModal("video", slot);
+        return;
+      }
+      if (canLinkYouTubeMedia()) {
+        if (!getMassSongVideoMode(slot)) setMassSongVideoMode(slot, true);
+        massSongVideoPickPendingSlot = slot;
         await openMassMediaPickModal("video", slot);
         return;
       }
@@ -2578,7 +2585,7 @@
               "<button type=\"button\" class=\"mass-song-slide-mode__btn\" " +
                 "role=\"radio\" aria-checked=\"" + (useVideo ? "true" : "false") + "\" " +
                 "data-mass-song-slide-mode-val=\"video\" data-mass-song-slide-mode-slot=\"" + escapeHtml(slotKey) + "\" " +
-                "title=\"Replace lyric slides with the linked video in the PowerPoint\">Video</button>" +
+                "title=\"" + escapeHtml(videoOn && canLinkYouTubeMedia() ? "Replace the linked instrumental video" : "Replace lyric slides with the linked video in the PowerPoint") + "\">Video</button>" +
               videoPlayBtn +
             "</span>" +
           "</div>" +
