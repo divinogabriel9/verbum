@@ -2042,6 +2042,9 @@
               <p class="mw-media-pick-loading__text" id="mw-media-pick-loading-text">Loading media library…</p>
             </div>
             <ul class="mw-media-pick-list" id="mw-media-pick-list" aria-live="polite"></ul>
+            <div class="mw-media-pick-youtube-row" id="mw-media-pick-rite-search-row" hidden style="margin-top:10px;">
+              <button type="button" class="mw-btn mw-btn--ghost" id="mw-media-pick-rite-search">Search instrumental on YouTube</button>
+            </div>
           </div>
           <div class="mw-media-pick-pane" id="mw-media-pick-pane-fetch" data-mw-media-pane="fetch" hidden>
             <p class="muted mw-rite__hint" style="margin:0 0 10px;">Paste a YouTube URL and fetch a 5–10s chorus clip. Captions are scanned for the chorus (or first verse). This does not replace the song’s full YouTube practice link.</p>
@@ -2630,32 +2633,47 @@
                     </div>
                   </div>
 
-                  <div class="mw-mass-context" id="mw-mass-context" data-state="idle" aria-live="polite">
-                    <span class="mw-mass-context__rail" id="mw-mass-context-swatch" aria-hidden="true"></span>
-                    <div class="mw-mass-context__inner">
-                      <p class="mw-mass-context__eyebrow">This Mass</p>
-                      <div class="mw-mass-context__skeleton" id="mw-mass-context-skeleton" hidden aria-hidden="true">
-                        <span class="emil-skeleton emil-skeleton--line mw-mass-context__skel-line-lg"></span>
-                        <span class="emil-skeleton emil-skeleton--line mw-mass-context__skel-line-md"></span>
-                        <div class="mw-mass-context__skel-chips">
-                          <span class="emil-skeleton mw-mass-context__skel-chip"></span>
-                          <span class="emil-skeleton mw-mass-context__skel-chip"></span>
-                          <span class="emil-skeleton mw-mass-context__skel-chip"></span>
-                        </div>
-                        <span class="emil-skeleton emil-skeleton--line mw-mass-context__skel-line-sm"></span>
+                  <div class="mw-mass-info-split">
+                    <div class="mw-mass-info-split__left">
+                      <div class="field" id="flow-simbang-gabi-field" hidden>
+                        <label id="simbang-gabi-label" for="flow-simbang-gabi">Simbang Gabi</label>
+                        <select id="flow-simbang-gabi" aria-labelledby="simbang-gabi-label">
+                          <option value="" selected>Regular Mass</option>
+                          <option value="dawn">Dawn Mass</option>
+                          <option value="evening">Evening Mass</option>
+                        </select>
+                        <p class="muted" id="flow-simbang-gabi-hint" hidden></p>
                       </div>
-                      <div class="mw-mass-context__idle" id="mw-mass-context-idle">
-                        <p class="mw-mass-context__idle-text">Pick a date to see the parish and liturgical day for this Mass.</p>
-                      </div>
-                      <div class="mw-mass-context__body" id="mw-mass-context-body" hidden>
-                        <p class="mw-mass-context__parish" id="mw-mass-context-parish" hidden></p>
-                        <strong class="mw-mass-context__title" id="mw-mass-context-title">—</strong>
-                        <div class="mw-mass-context__chips" role="list">
-                          <span class="mw-mass-context__chip" role="listitem" id="mw-mass-context-season">—</span>
-                          <span class="mw-mass-context__chip" role="listitem" id="mw-mass-context-year">—</span>
-                          <span class="mw-mass-context__chip mw-mass-context__chip--color" role="listitem" id="mw-mass-context-color" hidden></span>
+                    </div>
+                    <div class="mw-mass-info-split__right">
+                      <div class="mw-mass-context mw-mass-context--compact" id="mw-mass-context" data-state="idle" aria-live="polite">
+                        <span class="mw-mass-context__rail" id="mw-mass-context-swatch" aria-hidden="true"></span>
+                        <div class="mw-mass-context__inner">
+                          <p class="mw-mass-context__eyebrow">This Mass</p>
+                          <div class="mw-mass-context__skeleton" id="mw-mass-context-skeleton" hidden aria-hidden="true">
+                            <span class="emil-skeleton emil-skeleton--line mw-mass-context__skel-line-lg"></span>
+                            <span class="emil-skeleton emil-skeleton--line mw-mass-context__skel-line-md"></span>
+                            <div class="mw-mass-context__skel-chips">
+                              <span class="emil-skeleton mw-mass-context__skel-chip"></span>
+                              <span class="emil-skeleton mw-mass-context__skel-chip"></span>
+                              <span class="emil-skeleton mw-mass-context__skel-chip"></span>
+                            </div>
+                            <span class="emil-skeleton emil-skeleton--line mw-mass-context__skel-line-sm"></span>
+                          </div>
+                          <div class="mw-mass-context__idle" id="mw-mass-context-idle">
+                            <p class="mw-mass-context__idle-text">Pick a date to see the parish and liturgical day for this Mass.</p>
+                          </div>
+                          <div class="mw-mass-context__body" id="mw-mass-context-body" hidden>
+                            <p class="mw-mass-context__parish" id="mw-mass-context-parish" hidden></p>
+                            <strong class="mw-mass-context__title" id="mw-mass-context-title">—</strong>
+                            <div class="mw-mass-context__chips" role="list">
+                              <span class="mw-mass-context__chip" role="listitem" id="mw-mass-context-season">—</span>
+                              <span class="mw-mass-context__chip" role="listitem" id="mw-mass-context-year">—</span>
+                              <span class="mw-mass-context__chip mw-mass-context__chip--color" role="listitem" id="mw-mass-context-color" hidden></span>
+                            </div>
+                            <p class="mw-mass-context__gospel" id="mw-mass-context-gospel" hidden></p>
+                          </div>
                         </div>
-                        <p class="mw-mass-context__gospel" id="mw-mass-context-gospel" hidden></p>
                       </div>
                     </div>
                   </div>
@@ -3381,7 +3399,7 @@
 
       </section>
 
-      <script src="/static/js/mw-wizard.js?v=20261213-gen-fast"></script>
+      <script src="/static/js/mw-wizard.js?v=20261216-gloria-video"></script>
 
       <section class="page" id="radio-page" data-route="/radio">
         <div class="workspace media-hub-workspace">
@@ -5467,7 +5485,7 @@
       window.WebPptx.setAssetBase("/static/webpptx");
     }
   </script>
-  <script src="/static/js/app.js?v=20261213-gen-fast"></script>
+  <script src="/static/js/app.js?v=20261216-rite-media3"></script>
   <script src="/static/js/driver.js?v=20260703"></script>
   <script src="/static/js/guided-tour.js?v=20260920g"></script>
   <script src="/static/js/auth.js?v=20261003-token-refresh2"></script>

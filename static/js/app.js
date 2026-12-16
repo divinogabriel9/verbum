@@ -852,16 +852,45 @@
       return currentMassLanguage();
     }
 
+    function simbangGabiDateInRange(date) {
+      const m = /^\d{4}-12-(\d{2})$/.exec(String(date || "").trim());
+      if (!m) return false;
+      const day = parseInt(m[1], 10);
+      return day >= 15 && day <= 24;
+    }
+
+    /** "dawn" | "evening" when Simbang Gabi is selected for this Mass date, else "". */
+    function currentSimbangGabi(date) {
+      const d = String(date || "").trim();
+      const sel = $("flow-simbang-gabi");
+      const dateEl = $("mass-date");
+      if (!sel || !dateEl || !simbangGabiDateInRange(d)) return "";
+      if (String(dateEl.value || "").trim() !== d) return "";
+      const v = String(sel.value || "").trim().toLowerCase();
+      return v === "dawn" || v === "evening" ? v : "";
+    }
+
     function previewCacheKey(date, readingsOnly, language) {
       const lang = language || currentMassLanguage();
+      const sg = currentSimbangGabi(date);
       return (
         String(date || "").trim() +
         "|" +
         lang +
         "|" +
-        (readingsOnly ? "readings" : "full")
+        (readingsOnly ? "readings" : "full") +
+        (sg ? "|sg-" + sg : "")
       );
     }
+
+    function readingsStorageKey(language, date) {
+      const d = String(date || "").trim();
+      const sg = currentSimbangGabi(d);
+      return READINGS_LS_PREFIX + language + (sg ? "+sg-" + sg : "") + ":" + d;
+    }
+
+    window.currentSimbangGabi = currentSimbangGabi;
+    window.simbangGabiDateInRange = simbangGabiDateInRange;
 
     /* Don't trust or persist a readings payload that is missing the first reading
        or gospel — prevents a stale/incomplete cache from sticking for 7 days. */
@@ -926,7 +955,7 @@
       previewCache.delete(previewCacheKey(d, false, language));
       previewCache.delete(previewCacheKey(d, true, language));
       try {
-        localStorage.removeItem(READINGS_LS_PREFIX + language + ":" + d);
+        localStorage.removeItem(readingsStorageKey(language, d));
       } catch (_e) { /* ignore */ }
       return true;
     }
@@ -1023,9 +1052,7 @@
     function readStoredReadings(date, language) {
       try {
         const lang = language || currentMassLanguage();
-        const raw = localStorage.getItem(
-          READINGS_LS_PREFIX + lang + ":" + String(date || "").trim()
-        );
+        const raw = localStorage.getItem(readingsStorageKey(lang, date));
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || !parsed.data || !parsed.ts) return null;
@@ -1040,7 +1067,7 @@
       try {
         const lang = language || currentMassLanguage();
         localStorage.setItem(
-          READINGS_LS_PREFIX + lang + ":" + String(date || "").trim(),
+          readingsStorageKey(lang, date),
           JSON.stringify({ ts: Date.now(), data })
         );
       } catch (_e) { /* quota */ }
@@ -1093,7 +1120,7 @@
         previewCache.delete(previewCacheKey(d, true, lang));
         stopReadingsPoll(d, lang);
         try {
-          localStorage.removeItem(READINGS_LS_PREFIX + lang + ":" + d);
+          localStorage.removeItem(readingsStorageKey(lang, d));
         } catch (_e) { /* ignore */ }
       });
       [readingsInflight, previewInflight].forEach((map) => {
@@ -1134,7 +1161,7 @@
         }
         if (stored) dropMismatchedReadingsCache(d, lang, stored);
       }
-      const inflightKey = (forceRefresh ? "refresh:" : "") + lang + ":" + d;
+      const inflightKey = (forceRefresh ? "refresh:" : "") + lang + ":" + d + ":" + currentSimbangGabi(d);
       if (readingsInflight.has(inflightKey)) return readingsInflight.get(inflightKey);
       const req = fetchPreview(d, { readingsOnly: false, forceRefresh, language: lang })
         .then((data) => {
@@ -1180,6 +1207,7 @@
         readings_only: readingsOnly,
         refresh: forceRefresh,
         mass_language: lang,
+        simbang_gabi: currentSimbangGabi(d),
       })
         .then((data) => {
           if (data && data.ok !== false) {
@@ -1870,6 +1898,28 @@
     }
     window.canLinkYouTubeMedia = canLinkYouTubeMedia;
 
+    function canBindParishMedia() {
+      if (canLinkYouTubeMedia()) return true;
+      const state = typeof churchMembershipState !== "undefined" ? churchMembershipState : null;
+      return !!(state && !state.is_theme_designer && state.can_use_full_app);
+    }
+    window.canBindParishMedia = canBindParishMedia;
+
+    function massMediaSlotIsRiteOption(slot) {
+      const parsed = parseMassMediaKey(slot);
+      return !!(parsed.option && MASS_RITE_OPTION_SECTIONS.has(parsed.section));
+    }
+    window.massMediaSlotIsRiteOption = massMediaSlotIsRiteOption;
+
+    function massMediaSlotSearchTitle(slot) {
+      const key = String(slot || "").trim();
+      if (!key) return "";
+      return String(massMediaDisplayLabel(key) || "")
+        .replace(/\s*·\s*/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
     function youtubeIdFromMediaRef(item) {
       if (!item || typeof item !== "object") return "";
       if (!isYouTubeMediaRef(item)) return "";
@@ -1930,8 +1980,100 @@
       if (typeof scheduleMassBuilderDraftAutoSave === "function") scheduleMassBuilderDraftAutoSave();
     }
 
+    var riteMediaServerLinks = { audio: {}, video: {} };
+    var riteMediaLinksLoadedKey = "";
+
+    function fillRiteMediaFromServerLinks() {
+      let changed = false;
+      ["audio", "video"].forEach((kind) => {
+        if (!massSectionMedia[kind]) massSectionMedia[kind] = {};
+        const bucket = massSectionMedia[kind];
+        const links = riteMediaServerLinks[kind] || {};
+        Object.keys(bucket).forEach((slot) => {
+          if (bucket[slot] && bucket[slot].link_scope && !links[slot]) {
+            delete bucket[slot];
+            changed = true;
+          }
+        });
+        Object.keys(links).forEach((slot) => {
+          if (!massMediaSlotIsRiteOption(slot)) return;
+          if (kind === "video" && !massMediaKeyAllowsVideo(slot)) return;
+          const cur = bucket[slot];
+          if (cur && !cur.link_scope) return;
+          const norm = normalizeMassMediaItem(links[slot]);
+          if (!norm) return;
+          bucket[slot] = norm;
+          changed = true;
+        });
+      });
+      return changed;
+    }
+
+    async function loadRiteMediaLinks(force) {
+      const state = typeof churchMembershipState !== "undefined" ? churchMembershipState : null;
+      if (!state || !(state.can_use_full_app || state.is_superadmin)) return;
+      const key = [state.user_id || "", state.parish_id || "", state.is_superadmin ? "sa" : ""].join("|");
+      if (!force && riteMediaLinksLoadedKey === key) return;
+      try {
+        const headers = typeof catalogAuthHeaders === "function" ? await catalogAuthHeaders() : {};
+        const res = await fetch("/api/rite-media", { headers });
+        if (!res.ok) return;
+        const data = await res.json();
+        riteMediaServerLinks = { audio: data.audio || {}, video: data.video || {} };
+        riteMediaLinksLoadedKey = key;
+        if (fillRiteMediaFromServerLinks()) refreshMassSectionMediaUi();
+      } catch (_e) {
+        /* offline: keep whatever the draft restored */
+      }
+    }
+    window.loadRiteMediaLinks = loadRiteMediaLinks;
+
+    async function saveRiteMediaLink(kind, slot, row) {
+      if (!massMediaSlotIsRiteOption(slot)) return true;
+      const k = kind === "video" ? "video" : "audio";
+      try {
+        const headers = Object.assign(
+          { "Content-Type": "application/json" },
+          typeof catalogAuthHeaders === "function" ? await catalogAuthHeaders() : {}
+        );
+        const res = await fetch("/api/rite-media", {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({
+            kind: k,
+            slot: slot,
+            item: row ? { basename: row.basename, display_name: row.display_name || row.basename } : null,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error((data && data.detail) || "Could not save this link.");
+        riteMediaServerLinks = { audio: data.audio || {}, video: data.video || {} };
+        const saved = data[k] && data[k][slot] ? normalizeMassMediaItem(data[k][slot]) : null;
+        if (saved && getMassSectionMedia(k, slot)) {
+          massSectionMedia[k][slot] = saved;
+          refreshMassSectionMediaUi();
+        } else if (fillRiteMediaFromServerLinks()) {
+          refreshMassSectionMediaUi();
+        }
+        return true;
+      } catch (err) {
+        if (typeof notify === "function") {
+          notify((err && err.message) || "Could not save this link.", "warn");
+        }
+        return false;
+      }
+    }
+    window.saveRiteMediaLink = saveRiteMediaLink;
+
     function serializeMassSectionMedia() {
-      return JSON.parse(JSON.stringify(massSectionMedia || { audio: {}, video: {} }));
+      const out = JSON.parse(JSON.stringify(massSectionMedia || { audio: {}, video: {} }));
+      ["audio", "video"].forEach((kind) => {
+        const bucket = out[kind] || {};
+        Object.keys(bucket).forEach((slot) => {
+          if (bucket[slot] && bucket[slot].link_scope) delete bucket[slot];
+        });
+      });
+      return out;
     }
 
     function applyMassSectionMedia(data) {
@@ -1950,12 +2092,14 @@
         });
       }
       massSectionMedia = next;
+      fillRiteMediaFromServerLinks();
       refreshMassSectionMediaUi();
     }
 
     function resetMassSectionMedia() {
       stopMassSectionAudio();
       massSectionMedia = { audio: {}, video: {} };
+      fillRiteMediaFromServerLinks();
       window.massRiteVideoMode = {};
       window.massRiteVideoLang = {};
       window.massSongVideoMode = {};
@@ -3704,6 +3848,8 @@
           url: String(raw.url || "").trim(),
         };
         if (source === "preview") out.source = "preview";
+        const linkScope = String(raw.link_scope || "").trim().toLowerCase();
+        if (linkScope === "default" || linkScope === "parish") out.link_scope = linkScope;
         const ytProv = parseYouTubeVideoId(raw.youtube_id || raw.youtube_url || "");
         if (ytProv) {
           out.youtube_id = ytProv;
@@ -3942,7 +4088,7 @@
         title = catalogSongTitle(section, songId) || "";
       }
       title = title.replace(/\s+/g, " ").trim();
-      if (!title) return "";
+      if (!title) return massMediaSlotSearchTitle(slot);
       let query = title;
       if (typeof songTitleWithLanguageForSearch === "function") {
         query = songTitleWithLanguageForSearch(title, lang) || title;
@@ -4174,8 +4320,11 @@
       const karaokeBtn = $("mw-media-pick-fetch-karaoke");
       const searchBtn = $("mw-media-pick-fetch-search");
       const searchSungBtn = $("mw-media-pick-fetch-search-sung");
+      const riteSlot = massMediaSlotIsRiteOption(massMediaPickState.slot) && massMediaPickState.purpose !== "song";
       if (hint) {
-        hint.textContent = instrumental
+        hint.textContent = instrumental && riteSlot
+          ? "Search instrumental, paste the YouTube URL, then Download video. It is saved to your Media library and linked here."
+          : instrumental
           ? "Download video: search instrumental → raw MP4 (best karaoke bed). Make karaoke: search sung → Whisper times lyrics; uses instrumental bed if present, else strips vocals."
           : "Paste a YouTube URL and fetch a 5–10s chorus clip. Captions are scanned for the chorus (or first verse). This does not replace the song’s full YouTube practice link.";
       }
@@ -4189,7 +4338,7 @@
         runBtn.textContent = instrumental ? "Download video" : "Fetch clip";
       }
       if (karaokeBtn) {
-        karaokeBtn.hidden = !instrumental;
+        karaokeBtn.hidden = !instrumental || riteSlot;
         if (!karaokeBtn.disabled) karaokeBtn.textContent = "Make karaoke";
       }
       if (searchBtn) {
@@ -4199,7 +4348,7 @@
         searchBtn.textContent = instrumental ? "Search instrumental" : "Search";
       }
       if (searchSungBtn) {
-        searchSungBtn.hidden = !instrumental;
+        searchSungBtn.hidden = !instrumental || riteSlot;
         searchSungBtn.title = "Search YouTube for a sung version (best for karaoke timing)";
         searchSungBtn.textContent = "Search sung";
       }
@@ -4219,9 +4368,12 @@
       const urlEl = $("mw-media-pick-fetch-url");
       const instrumental = massMediaPickFetchIsInstrumental();
       syncMassMediaPickFetchPaneMode(instrumental);
-      const targetKey = target && target.section && target.id
-        ? (String(target.section) + ":" + String(target.id))
-        : "";
+      const riteSlot = massMediaPickState.purpose !== "song" && massMediaSlotIsRiteOption(massMediaPickState.slot);
+      const targetKey = riteSlot
+        ? String(massMediaPickState.slot)
+        : (target && target.section && target.id
+          ? (String(target.section) + ":" + String(target.id))
+          : "");
       let preview = null;
       let video = null;
       let youtube = null;
@@ -4267,7 +4419,7 @@
         playBtn.classList.toggle("is-ready", ready);
       }
       if (statusEl && !statusEl.dataset.fetching) {
-        if (!target || !target.id) {
+        if (!riteSlot && (!target || !target.id)) {
           statusEl.textContent = instrumental
             ? "Choose a song first, then download the video."
             : "Choose a song first, then fetch a clip.";
@@ -4279,14 +4431,87 @@
           statusEl.className = "status ok mw-media-pick-fetch-status";
         } else {
           statusEl.textContent = instrumental
-            ? "No instrumental video yet — paste a YouTube URL and download."
+            ? (riteSlot ? "No video yet — paste a YouTube URL and download." : "No instrumental video yet — paste a YouTube URL and download.")
             : "No clip yet — paste a YouTube URL and fetch.";
           statusEl.className = "status mw-media-pick-fetch-status";
         }
       }
     }
 
+    async function runRiteMediaFetch() {
+      const slot = String(massMediaPickState.slot || "");
+      const statusEl = $("mw-media-pick-fetch-status");
+      const btn = $("mw-media-pick-fetch-run");
+      const urlEl = $("mw-media-pick-fetch-url");
+      const youtubeUrl = String((urlEl && urlEl.value) || "").trim();
+      const ref = youtubeUrl ? youtubeMediaRefFromInput(youtubeUrl, "YouTube") : null;
+      if (!ref) {
+        if (typeof notify === "function") notify("Enter a valid YouTube URL to download.", "warn");
+        return;
+      }
+      const label = massMediaDisplayLabel(slot);
+      const setStatus = (text, cls) => {
+        if (!statusEl) return;
+        statusEl.textContent = text;
+        statusEl.className = "status " + (cls ? cls + " " : "") + "mw-media-pick-fetch-status";
+      };
+      if (btn) { btn.disabled = true; btn.textContent = "Downloading…"; }
+      if (statusEl) statusEl.dataset.fetching = "1";
+      setStatus("Starting download…");
+      try {
+        const headers = Object.assign(
+          { "Content-Type": "application/json" },
+          typeof catalogAuthHeaders === "function" ? await catalogAuthHeaders() : {}
+        );
+        const startRes = await fetch("/api/rite-media/fetch-job", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ slot: slot, youtube_url: ref.youtube_url || youtubeUrl, title: label }),
+        });
+        const started = await startRes.json().catch(() => ({}));
+        if (!startRes.ok) throw new Error((started && started.detail) || "Could not start the download.");
+        const stageText = {
+          queued: "Waiting",
+          download: "Downloading video",
+          compressing: "Compressing video",
+          saving: "Saving video",
+        };
+        let job = started;
+        while (job.status === "queued" || job.status === "running") {
+          setStatus((stageText[job.stage] || "Downloading video") + " · " + Math.round(job.percent || 0) + "%");
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          const pollRes = await fetch("/api/rite-media/fetch-job/" + encodeURIComponent(started.job_id), {
+            headers: typeof catalogAuthHeaders === "function" ? await catalogAuthHeaders() : {},
+          });
+          job = await pollRes.json().catch(() => ({}));
+          if (!pollRes.ok) throw new Error((job && job.detail) || "Lost track of the download.");
+        }
+        if (job.status !== "done" || !job.media) throw new Error(job.error || "Could not download this video.");
+        if (typeof ensureSavedMediaLibrary === "function") await ensureSavedMediaLibrary(true).catch(() => {});
+        const modal = $("mw-media-pick-modal");
+        const stillOpen = modal && modal.getAttribute("data-open") === "true" && massMediaPickState.slot === slot;
+        if (stillOpen) {
+          if (statusEl) delete statusEl.dataset.fetching;
+          applyMassMediaPickSelection(job.media);
+        } else {
+          setMassSectionMedia("video", slot, job.media);
+          void saveRiteMediaLink("video", slot, job.media);
+          if (typeof notify === "function") notify("Video linked to " + label + ".", "ok");
+        }
+      } catch (err) {
+        setStatus((err && err.message) || "Could not download this video.", "error");
+        if (typeof notify === "function") notify((err && err.message) || "Could not download this video.", "warn");
+      } finally {
+        if (statusEl) delete statusEl.dataset.fetching;
+        if (btn) { btn.disabled = false; btn.textContent = "Download video"; }
+      }
+    }
+
     async function runMassMediaPickFetch() {
+      if (massMediaPickState.purpose !== "song" && massMediaPickState.kind === "video" &&
+          massMediaSlotIsRiteOption(massMediaPickState.slot)) {
+        return runRiteMediaFetch();
+      }
       const target = massMediaPickSongTarget();
       const statusEl = $("mw-media-pick-fetch-status");
       const btn = $("mw-media-pick-fetch-run");
@@ -4486,6 +4711,7 @@
         const current = getMassSectionMedia("audio", pickSlot);
         if (!isYouTubeMediaRef(current)) setMassSectionMedia("audio", pickSlot, row);
         void persistMassSlotPreviewToCatalogSong(pickSlot, row);
+        void saveRiteMediaLink("audio", pickSlot, row);
         closeMassMediaPickModal();
         if (typeof updateMassSlotChip === "function") updateMassSlotChip(pickSlot);
         if (typeof updateMassSongPreviewButton === "function") updateMassSongPreviewButton(pickSlot);
@@ -4499,6 +4725,7 @@
       if (pickKind === "video" && typeof persistMassSlotVideoToCatalogSong === "function") {
         void persistMassSlotVideoToCatalogSong(pickSlot, row);
       }
+      if (pickKind === "video") void saveRiteMediaLink("video", pickSlot, row);
       const pendingSongVideo = pickKind === "video" && massSongVideoPickPendingSlot === pickSlot;
       if (pendingSongVideo) {
         massSongVideoPickPendingSlot = "";
@@ -4733,7 +4960,8 @@
       const isMass = state.purpose === "mass";
       const isSa = !!(document.body.classList.contains("is-superadmin") ||
         (churchMembershipState && churchMembershipState.is_superadmin));
-      const lyricsOnly = isMass && !isSa && !state.youtubeOnly;
+      const leaderRite = isMass && canBindParishMedia() && massMediaSlotIsRiteOption(state.slot);
+      const lyricsOnly = isMass && !isSa && !state.youtubeOnly && !leaderRite;
       const target = isMass ? massMediaPickSongTarget() : null;
       const hasLyrics = !!(target && target.row && target.row.has_lyrics);
       if (card) card.classList.toggle("is-lyrics-access-only", lyricsOnly);
@@ -4770,6 +4998,17 @@
       }
       if (!massMediaPickState.kind || !massMediaPickState.slot) return;
       const slot = massMediaPickState.slot;
+      if (!youtubeOnly && massMediaSlotIsRiteOption(slot)) {
+        const cur = getMassSectionMedia(kind, slot);
+        if (cur && cur.link_scope === "default" && !canLinkYouTubeMedia()) {
+          closeMassMediaPickModal();
+          if (typeof notify === "function") {
+            notify("This is the default " + kind + ". Link your own to replace it.", "info");
+          }
+          return;
+        }
+        void saveRiteMediaLink(kind, slot, null);
+      }
       if (youtubeOnly) {
         clearMassYouTubeLink(slot, { skipConfirm: true });
       } else if (kind === "audio") {
@@ -5732,9 +5971,11 @@
         if (typeof notify === "function") notify("Only superadmins can link YouTube.", "warn");
         return;
       }
+      const isRiteSlot = purpose === "mass" && !youtubeOnly && massMediaSlotIsRiteOption(slot);
+      const leaderRite = isRiteSlot && !isSa && canBindParishMedia();
       if (purpose === "mass" && !youtubeOnly && !fromTitle) {
-        if (!isSa) {
-          if (typeof notify === "function") notify("Only superadmins can link Media files here.", "warn");
+        if (!isSa && !leaderRite) {
+          if (typeof notify === "function") notify("Only parish leaders can link Media files here.", "warn");
           return;
         }
         if (isVideo && !massMediaKeyAllowsVideo(slot)) return;
@@ -5754,9 +5995,15 @@
       const libTab = $("mw-media-pick-tab-library");
       const fetchTab = $("mw-media-pick-tab-fetch");
       const upTab = $("mw-media-pick-tab-upload");
-      const useInstrumentalFetch = isVideo && isSa;
-      const useFetchClip = (!isVideo && !youtubeOnly) || useInstrumentalFetch;
-      const showYoutube = !isVideo && isSa;
+      const useInstrumentalFetch = isVideo && (isSa || leaderRite);
+      const useFetchClip = (!isRiteSlot && !isVideo && !youtubeOnly) || useInstrumentalFetch;
+      const showYoutube = !isVideo && isSa && !isRiteSlot;
+      const riteSearchRow = $("mw-media-pick-rite-search-row");
+      const riteSearchBtn = $("mw-media-pick-rite-search");
+      if (riteSearchRow) riteSearchRow.hidden = !isRiteSlot || useInstrumentalFetch;
+      if (riteSearchBtn) {
+        riteSearchBtn.textContent = isVideo ? "Search instrumental on YouTube" : "Search on YouTube";
+      }
       if (ytTab) ytTab.hidden = !showYoutube;
       if (libTab) libTab.hidden = youtubeOnly || (useFetchClip && !isVideo);
       if (fetchTab) {
@@ -5785,19 +6032,23 @@
         if (title) {
           title.textContent = isVideo
             ? (useInstrumentalFetch ? "Instrumental video for " + label : "Choose video for " + label)
-            : (youtubeOnly ? "YouTube" : "Fetch audio clip for " + label);
+            : (youtubeOnly ? "YouTube" : (isRiteSlot ? "Choose audio for " + label : "Fetch audio clip for " + label));
         }
         if (hint) {
           hint.textContent = isVideo
-            ? (useInstrumentalFetch
+            ? (useInstrumentalFetch && isRiteSlot
+              ? "Search instrumental → paste the YouTube URL → Download video. Or use the Media library / Upload tabs for an MP4 you already have."
+              : useInstrumentalFetch
               ? "Download video: Search instrumental → paste URL → Download (best karaoke bed). Make karaoke: Search sung → paste that URL → Make karaoke (Whisper timing; uses instrumental bed if downloaded, else strips vocals)."
               : "This MP4 replaces the lyric/prayer slides with one embedded video slide when this option is selected at generate time.")
             : (youtubeOnly
               ? "Paste a YouTube URL for choir practice. This does not replace the 5–10s audio clip."
-              : "Fetch a 5–10s chorus clip from YouTube (same as Superadmin). It plays from the card ▶ — not embedded in the deck.");
+              : (isRiteSlot
+                ? "Pick an MP3 from your Media library or upload your own. It plays from the card ▶ — not embedded in the deck."
+                : "Fetch a 5–10s chorus clip from YouTube (same as Superadmin). It plays from the card ▶ — not embedded in the deck."));
         }
       }
-      const lyricsOnly = purpose === "mass" && !isSa && !youtubeOnly;
+      const lyricsOnly = purpose === "mass" && !isSa && !youtubeOnly && !leaderRite;
       if (lyricsOnly) {
         const target = massSlotAssignedSong(slot);
         if (title) title.textContent = (target && target.row && target.row.title) || "Song";
@@ -5905,7 +6156,8 @@
         status.className = "status mw-media-pick-upload-status";
       }
       setMassMediaPickLoading(true, "Uploading and refreshing library…");
-      const useFetchClip = massMediaPickState.kind === "audio" && !massMediaPickState.youtubeOnly;
+      const useFetchClip = massMediaPickState.kind === "audio" && !massMediaPickState.youtubeOnly &&
+        !massMediaSlotIsRiteOption(massMediaPickState.slot);
       if (!useFetchClip) setMassMediaPickTab("library");
       try {
         await uploadSavedMedia(kind, file, status, $("mw-media-pick-file"), { quiet: true });
@@ -6012,6 +6264,12 @@
             ? massMediaPickFetchIsInstrumental()
             : (massMediaPickState.kind === "video" || massMediaPickState.songField === "video");
           openYouTubeSearchForCurrentSong({ instrumental: instrumental });
+        });
+      }
+      const riteSearch = $("mw-media-pick-rite-search");
+      if (riteSearch) {
+        riteSearch.addEventListener("click", () => {
+          openYouTubeSearchForCurrentSong({ instrumental: massMediaPickState.kind === "video" });
         });
       }
       const fetchSearchSung = $("mw-media-pick-fetch-search-sung");
@@ -8566,7 +8824,7 @@
         "mass-date", "co-celebrant",
         "flow-penitential-choice", "flow-penitential-language", "flow-kyrie-choice", "flow-kyrie-tagalog-slide", "flow-gloria-choice",
         "flow-creed-choice", "flow-creed-language", "flow-sanctus-language", "flow-our-father-choice", "flow-lamb-choice",
-        "flow-mass-language",
+        "flow-mass-language", "flow-simbang-gabi",
         "flow-psalm-refrain", "flow-psalm-custom", "flow-psalm-custom-ref", "flow-gospel-sentence", "flow-gospel-custom",
         "flow-collection-date", "flow-collection-amount", "flow-collection-currency",
         "flow-slide-mass-collection", "flow-slide-food-sponsor",
@@ -21463,6 +21721,7 @@
       document.body.classList.toggle("is-limited-member", !canFull && !canGen);
       if (typeof applyAppVersionLabelLocalTime === "function") applyAppVersionLabelLocalTime();
       if (typeof refreshMassSectionMediaUi === "function") refreshMassSectionMediaUi();
+      if (typeof loadRiteMediaLinks === "function") void loadRiteMediaLinks();
 
       const flowPage = $("flow-page");
       if (flowPage) flowPage.classList.toggle("is-readonly", !canGen);
@@ -36110,6 +36369,7 @@
         const kyrieSlideSel = $("flow-kyrie-tagalog-slide");
         body.kyrie_tagalog_slide = kyrieSlideSel && kyrieSlideSel.value === "2" ? 2 : 1;
         body.mass_language = currentMassSurfaceLanguage();
+        body.simbang_gabi = currentSimbangGabi(date);
         body.hymn_lyrics_layout = readHymnLyricsLayout();
         body.show_hymn_section_labels = readHymnSectionLabels();
         body.hymn_lyric_overrides = buildHymnLyricOverridesPayload();
@@ -36195,6 +36455,7 @@
           kyrie_choice: body.kyrie_choice || "english",
           kyrie_tagalog_slide: body.kyrie_tagalog_slide || 1,
           mass_language: body.mass_language || "english",
+          simbang_gabi: body.simbang_gabi || "",
           hymn_lyrics_layout: body.hymn_lyrics_layout || "dual",
           hymn_body_align: (body.hymn_typography && body.hymn_typography.default && body.hymn_typography.default.body_align) || "center",
           show_hymn_section_labels: !!body.show_hymn_section_labels,
@@ -40655,10 +40916,62 @@
     initHymnBodyAlignUi();
     initHymnSectionLabelsToggle();
     initCollectionCurrencyUi();
+    function syncSimbangGabiField() {
+      const field = $("flow-simbang-gabi-field");
+      const sel = $("flow-simbang-gabi");
+      const dateEl = $("mass-date");
+      if (!field || !sel || !dateEl) return;
+      const d = String(dateEl.value || "").trim();
+      const inRange = simbangGabiDateInRange(d);
+      field.hidden = !inRange;
+      if (!inRange) {
+        if (sel.value) sel.value = "";
+        if (typeof refreshVerbumSelect === "function") refreshVerbumSelect(sel);
+        updateSimbangGabiHint();
+        return;
+      }
+      const day = parseInt(d.slice(8, 10), 10);
+      Array.prototype.forEach.call(sel.options, (opt) => {
+        if (opt.value === "dawn") opt.disabled = day < 16;
+        if (opt.value === "evening") opt.disabled = day > 23;
+      });
+      const picked = sel.options[sel.selectedIndex];
+      if (picked && picked.disabled) sel.value = "";
+      if (typeof refreshVerbumSelect === "function") refreshVerbumSelect(sel);
+      updateSimbangGabiHint();
+    }
+
+    function updateSimbangGabiHint() {
+      const hint = $("flow-simbang-gabi-hint");
+      if (!hint) return;
+      const dateEl = $("mass-date");
+      const d = dateEl ? String(dateEl.value || "").trim() : "";
+      const mode = currentSimbangGabi(d);
+      const info = (window.__mwPreviewData && window.__mwPreviewData.simbang_gabi) || null;
+      if (!mode || !info || info.schedule !== mode || info.mass_date !== d) {
+        hint.hidden = true;
+        hint.textContent = "";
+        return;
+      }
+      hint.textContent = "Night " + info.night + " of 9 · " + info.readings_note;
+      hint.hidden = false;
+    }
+    window.syncSimbangGabiField = syncSimbangGabiField;
+
     $("mass-date").addEventListener("change", () => {
+      syncSimbangGabiField();
       if (!massDraftRestoring) loadFlowData(true);
       renderMassSummarySidebar();
     });
+    if ($("flow-simbang-gabi")) {
+      $("flow-simbang-gabi").addEventListener("change", () => {
+        updateSimbangGabiHint();
+        if (!massDraftRestoring) loadFlowData(true);
+        renderMassSummarySidebar();
+      });
+    }
+    document.addEventListener("mw:preview", updateSimbangGabiHint);
+    syncSimbangGabiField();
     $("btn-generate-flow").addEventListener("click", async () => {
       $("btn-generate-flow").disabled = true;
       await runFullMassGenerate({ setStatus: setFlowStatus, autoDownloadPptx: true });

@@ -587,9 +587,11 @@
         if (typeof notify === "function") notify("Only superadmins can link YouTube.", "warn");
         return;
       }
+      const isRiteSlot = purpose === "mass" && !youtubeOnly && massMediaSlotIsRiteOption(slot);
+      const leaderRite = isRiteSlot && !isSa && canBindParishMedia();
       if (purpose === "mass" && !youtubeOnly && !fromTitle) {
-        if (!isSa) {
-          if (typeof notify === "function") notify("Only superadmins can link Media files here.", "warn");
+        if (!isSa && !leaderRite) {
+          if (typeof notify === "function") notify("Only parish leaders can link Media files here.", "warn");
           return;
         }
         if (isVideo && !massMediaKeyAllowsVideo(slot)) return;
@@ -609,9 +611,15 @@
       const libTab = $("mw-media-pick-tab-library");
       const fetchTab = $("mw-media-pick-tab-fetch");
       const upTab = $("mw-media-pick-tab-upload");
-      const useInstrumentalFetch = isVideo && isSa;
-      const useFetchClip = (!isVideo && !youtubeOnly) || useInstrumentalFetch;
-      const showYoutube = !isVideo && isSa;
+      const useInstrumentalFetch = isVideo && (isSa || leaderRite);
+      const useFetchClip = (!isRiteSlot && !isVideo && !youtubeOnly) || useInstrumentalFetch;
+      const showYoutube = !isVideo && isSa && !isRiteSlot;
+      const riteSearchRow = $("mw-media-pick-rite-search-row");
+      const riteSearchBtn = $("mw-media-pick-rite-search");
+      if (riteSearchRow) riteSearchRow.hidden = !isRiteSlot || useInstrumentalFetch;
+      if (riteSearchBtn) {
+        riteSearchBtn.textContent = isVideo ? "Search instrumental on YouTube" : "Search on YouTube";
+      }
       if (ytTab) ytTab.hidden = !showYoutube;
       if (libTab) libTab.hidden = youtubeOnly || (useFetchClip && !isVideo);
       if (fetchTab) {
@@ -640,19 +648,23 @@
         if (title) {
           title.textContent = isVideo
             ? (useInstrumentalFetch ? "Instrumental video for " + label : "Choose video for " + label)
-            : (youtubeOnly ? "YouTube" : "Fetch audio clip for " + label);
+            : (youtubeOnly ? "YouTube" : (isRiteSlot ? "Choose audio for " + label : "Fetch audio clip for " + label));
         }
         if (hint) {
           hint.textContent = isVideo
-            ? (useInstrumentalFetch
+            ? (useInstrumentalFetch && isRiteSlot
+              ? "Search instrumental → paste the YouTube URL → Download video. Or use the Media library / Upload tabs for an MP4 you already have."
+              : useInstrumentalFetch
               ? "Download video: Search instrumental → paste URL → Download (best karaoke bed). Make karaoke: Search sung → paste that URL → Make karaoke (Whisper timing; uses instrumental bed if downloaded, else strips vocals)."
               : "This MP4 replaces the lyric/prayer slides with one embedded video slide when this option is selected at generate time.")
             : (youtubeOnly
               ? "Paste a YouTube URL for choir practice. This does not replace the 5–10s audio clip."
-              : "Fetch a 5–10s chorus clip from YouTube (same as Superadmin). It plays from the card ▶ — not embedded in the deck.");
+              : (isRiteSlot
+                ? "Pick an MP3 from your Media library or upload your own. It plays from the card ▶ — not embedded in the deck."
+                : "Fetch a 5–10s chorus clip from YouTube (same as Superadmin). It plays from the card ▶ — not embedded in the deck."));
         }
       }
-      const lyricsOnly = purpose === "mass" && !isSa && !youtubeOnly;
+      const lyricsOnly = purpose === "mass" && !isSa && !youtubeOnly && !leaderRite;
       if (lyricsOnly) {
         const target = massSlotAssignedSong(slot);
         if (title) title.textContent = (target && target.row && target.row.title) || "Song";
@@ -760,7 +772,8 @@
         status.className = "status mw-media-pick-upload-status";
       }
       setMassMediaPickLoading(true, "Uploading and refreshing library…");
-      const useFetchClip = massMediaPickState.kind === "audio" && !massMediaPickState.youtubeOnly;
+      const useFetchClip = massMediaPickState.kind === "audio" && !massMediaPickState.youtubeOnly &&
+        !massMediaSlotIsRiteOption(massMediaPickState.slot);
       if (!useFetchClip) setMassMediaPickTab("library");
       try {
         await uploadSavedMedia(kind, file, status, $("mw-media-pick-file"), { quiet: true });
@@ -867,6 +880,12 @@
             ? massMediaPickFetchIsInstrumental()
             : (massMediaPickState.kind === "video" || massMediaPickState.songField === "video");
           openYouTubeSearchForCurrentSong({ instrumental: instrumental });
+        });
+      }
+      const riteSearch = $("mw-media-pick-rite-search");
+      if (riteSearch) {
+        riteSearch.addEventListener("click", () => {
+          openYouTubeSearchForCurrentSong({ instrumental: massMediaPickState.kind === "video" });
         });
       }
       const fetchSearchSung = $("mw-media-pick-fetch-search-sung");
@@ -3421,7 +3440,7 @@
         "mass-date", "co-celebrant",
         "flow-penitential-choice", "flow-penitential-language", "flow-kyrie-choice", "flow-kyrie-tagalog-slide", "flow-gloria-choice",
         "flow-creed-choice", "flow-creed-language", "flow-sanctus-language", "flow-our-father-choice", "flow-lamb-choice",
-        "flow-mass-language",
+        "flow-mass-language", "flow-simbang-gabi",
         "flow-psalm-refrain", "flow-psalm-custom", "flow-psalm-custom-ref", "flow-gospel-sentence", "flow-gospel-custom",
         "flow-collection-date", "flow-collection-amount", "flow-collection-currency",
         "flow-slide-mass-collection", "flow-slide-food-sponsor",

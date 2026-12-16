@@ -2141,14 +2141,14 @@
           }
 
           gloriaItem.addEventListener('click', function (e) {
-            if (e.target.closest('[data-mw-text-preview], [data-mw-play-audio], [data-mw-link-media], .mw-media-dd, .mw-rite-lang, .mw-rite-settings, .mw-rite-preview')) return;
+            if (e.target.closest('[data-mw-text-preview], [data-mw-play-audio], [data-mw-play-video], [data-mw-link-media], [data-mass-rite-slide-mode-val], .mw-media-dd, .mw-rite-lang, .mw-rite-settings, .mw-rite-preview')) return;
             pickLang(lastLang || 'english');
           });
           gloriaItem.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              pickLang(lastLang || 'english');
-            }
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            if (e.target.closest('[data-mw-text-preview], [data-mw-play-audio], [data-mw-play-video], [data-mw-link-media], [data-mass-rite-slide-mode-val], .mw-rite-lang, .mw-rite-settings')) return;
+            e.preventDefault();
+            pickLang(lastLang || 'english');
           });
           noneItem.addEventListener('click', function () { pickLang('none'); });
           noneItem.addEventListener('keydown', function (e) {

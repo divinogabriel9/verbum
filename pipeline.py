@@ -32,6 +32,7 @@ from services.song_selection import (
 logger = logging.getLogger(__name__)
 from services.liturgical_calendar import get_liturgical_color
 from services.lectionary_service import get_liturgical_data, payload_complete
+from services.simbang_gabi import liturgical_color_for_payload, resolve_simbang_gabi
 from services.mass_divider.gospel_analysis import analyze_gospel_visual
 from services.mass_divider.templates import resolve_divider_template_id
 from services.media_naming import mass_export_stem
@@ -71,6 +72,7 @@ class PreviewPayload:
     gospel_acclamation: str = ""
     readings_complete: bool = False
     readings_language: str = "english"
+    simbang_gabi: Optional[Mapping[str, Any]] = None
 
 
 def _merge_song_sections(
@@ -379,13 +381,16 @@ def fetch_preview(
     readings_only: bool = False,
     force_refresh: bool = False,
     language: str = "english",
+    simbang_gabi: str = "",
 ) -> PreviewPayload:
     d = (date or "").strip()
     from services.mass_language import readings_language_for
 
     # Preview payloads are keyed by *readings* language (en / tl / ceb).
     lang = readings_language_for(language)
-    cache_key = (d, readings_only, lang, _PREVIEW_CACHE_VERSION)
+    sg_info = resolve_simbang_gabi(d, simbang_gabi)
+    sg_key = sg_info.schedule if sg_info else ""
+    cache_key = (d, readings_only, lang, _PREVIEW_CACHE_VERSION, sg_key)
     now = time.monotonic()
     if force_refresh:
         invalidate_preview_cache(d, language=lang)
@@ -398,13 +403,13 @@ def fetch_preview(
             if age < ttl:
                 return cached[1]
 
-    data = get_liturgical_data(d, force_refresh=force_refresh, language=lang)
+    data = get_liturgical_data(d, force_refresh=force_refresh, language=lang, simbang_gabi=sg_key)
     if not data:
         return PreviewPayload(
             ok=False,
             error="Unable to fetch liturgical data. Use a valid date (YYYY-MM-DD).",
         )
-    liturgical_color = get_liturgical_color(d)
+    liturgical_color = liturgical_color_for_payload(get_liturgical_color(d), data)
     gospel_text = data.get("gospel_text") or ""
     gospel_slide_quote = (data.get("gospel_slide_quote") or "").strip()
     base_quote = gospel_slide_quote or gospel_text or ""
@@ -494,6 +499,7 @@ def fetch_preview(
         gospel_acclamation=str(data.get("gospel_acclamation") or "").strip(),
         readings_complete=payload_complete(data),
         readings_language=str(data.get("readings_language") or lang or "english"),
+        simbang_gabi=data.get("simbang_gabi") or None,
     )
     _PREVIEW_CACHE[cache_key] = (now, result)
     if len(_PREVIEW_CACHE) > _PREVIEW_CACHE_MAX:
@@ -590,6 +596,7 @@ def generate_mass_media(
     hymn_layout_overrides: Optional[Mapping[str, Any]] = None,
     video_replacements: Optional[Mapping[str, Any]] = None,
     mass_language: str = "english",
+    simbang_gabi: str = "",
     show_hymn_section_labels: bool = False,
     slide_kinds: Optional[list[str]] = None,
     parish_deck_dna: Optional[Mapping[str, Any]] = None,
@@ -611,7 +618,7 @@ def generate_mass_media(
     co_celebrant = (co_celebrant or "").strip()
     poster_celebrant = f"{celebrant} · {co_celebrant}" if co_celebrant else celebrant
 
-    data = get_liturgical_data(date, language=mass_language)
+    data = get_liturgical_data(date, language=mass_language, simbang_gabi=simbang_gabi)
     if not data:
         return GenerationResult(
             ok=False,
@@ -636,7 +643,7 @@ def generate_mass_media(
     cycle = data.get("lectionary_cycle") or ""
     quote_attr = data.get("quote_attribution")
 
-    liturgical_color = get_liturgical_color(date)
+    liturgical_color = liturgical_color_for_payload(get_liturgical_color(date), data)
     color_name = str(liturgical_color.get("color_name") or "")
     color_hex = str(liturgical_color.get("hex") or "")
     season_lbl = str(liturgical_color.get("season") or "")
@@ -1057,12 +1064,13 @@ def regenerate_mass_pptx(
     hymn_layout_overrides: Optional[Mapping[str, Any]] = None,
     video_replacements: Optional[Mapping[str, Any]] = None,
     mass_language: str = "english",
+    simbang_gabi: str = "",
     show_hymn_section_labels: bool = False,
     slide_kinds: Optional[list[str]] = None,
     parish_deck_dna: Optional[Mapping[str, Any]] = None,
 ) -> GenerationResult:
     """Rebuild only the PowerPoint file (overwrites ``outputs/{stem}.pptx``)."""
-    data = get_liturgical_data(date, language=mass_language)
+    data = get_liturgical_data(date, language=mass_language, simbang_gabi=simbang_gabi)
     if not data:
         return GenerationResult(ok=False, error="Unable to fetch liturgical data.")
 
@@ -1082,7 +1090,7 @@ def regenerate_mass_pptx(
     season = data.get("season") or ""
     cycle = data.get("lectionary_cycle") or ""
     quote_attr = data.get("quote_attribution")
-    liturgical_color = get_liturgical_color(date)
+    liturgical_color = liturgical_color_for_payload(get_liturgical_color(date), data)
 
     slide_line = resolve_slide_line(
         gospel_slide_quote,

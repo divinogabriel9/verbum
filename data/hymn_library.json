@@ -504,7 +504,7 @@
       ],
       "added_at": "2026-07-22T23:58:53.711965+00:00",
       "language": "Tagalog",
-      "updated_at": "2026-09-04T05:01:53.456002+00:00",
+      "updated_at": "2026-12-16T04:48:38.290425+00:00",
       "audio_media": {
         "source": "youtube",
         "basename": "yt:IRQO-mOc2j8",
@@ -524,6 +524,12 @@
         "youtube_url": "https://www.youtube.com/watch?v=IRQO-mOc2j8",
         "display_name": "Halina, Hesus, Halina · 10s",
         "duration_sec": 10
+      },
+      "video_media": {
+        "basename": "instrumental_entrance_halina_hesus_halina_Cx7WyYmMIyY.mp4",
+        "display_name": "Halina, Hesus, Halina · instrumental",
+        "youtube_id": "Cx7WyYmMIyY",
+        "youtube_url": "https://www.youtube.com/watch?v=Cx7WyYmMIyY"
       }
     },
     {
@@ -790,7 +796,7 @@
       ],
       "added_at": "2026-11-28T02:32:24.413271+00:00",
       "language": "English",
-      "updated_at": "2026-11-28T23:33:09.633180+00:00",
+      "updated_at": "2026-12-13T12:30:36.410522+00:00",
       "audio_media": {
         "source": "youtube",
         "basename": "yt:7xtpJ4Q_Q-4",
@@ -804,7 +810,17 @@
         "mercy",
         "journey",
         "reverent"
-      ]
+      ],
+      "audio_preview": {
+        "method": "start",
+        "source": "preview",
+        "basename": "preview_entrance_o_come_o_come_emmanuel_10.mp3",
+        "start_sec": 0.0,
+        "youtube_id": "7xtpJ4Q_Q-4",
+        "youtube_url": "https://www.youtube.com/watch?v=7xtpJ4Q_Q-4",
+        "display_name": "O Come O Come Emmanuel · 10s",
+        "duration_sec": 10
+      }
     },
     {
       "id": "o_come_divine_messiah",
@@ -817,7 +833,14 @@
       ],
       "added_at": "2026-11-29T04:44:33.231071+00:00",
       "language": "English",
-      "updated_at": "2026-11-29T04:44:33.231071+00:00",
+      "updated_at": "2026-12-13T12:20:39.393570+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:2TM4bX9t_jU",
+        "youtube_id": "2TM4bX9t_jU",
+        "youtube_url": "https://www.youtube.com/watch?v=2TM4bX9t_jU",
+        "display_name": "YouTube"
+      },
       "gospel_moods": [
         "triumphant",
         "mercy"
@@ -1154,7 +1177,7 @@
       ],
       "added_at": "2026-07-22T23:58:53.711965+00:00",
       "language": "Tagalog",
-      "updated_at": "2026-09-21T23:53:59.551795+00:00",
+      "updated_at": "2026-12-16T04:49:13.681345+00:00",
       "audio_media": {
         "source": "youtube",
         "basename": "yt:G1JOroiCQfI",
@@ -1165,7 +1188,13 @@
       "gospel_moods": [
         "reverent",
         "solemn"
-      ]
+      ],
+      "video_media": {
+        "basename": "instrumental_offertory_paghahandog_ng_sarili_WxXNiLtVrac.mp4",
+        "display_name": "Paghahandog Ng Sarili · instrumental",
+        "youtube_id": "WxXNiLtVrac",
+        "youtube_url": "https://www.youtube.com/watch?v=WxXNiLtVrac"
+      }
     },
     {
       "id": "paghahandog",
@@ -1356,14 +1385,14 @@
       "id": "alay_namin",
       "title": "Alay Namin",
       "author": "Carlo Magno Marcelo",
-      "lyrics": "Verse 1\nAlay Namin Sa Iyong Palad\nAng Aming Buhay At Aming Lakas\nUpang Gawing Iyong Kasangkapan\nSa Pagpapalaganap Ng Iyong Aral\n\nChorus\nTanggapin Mo, O Panginoon\nAng Aming Abang Alay\nGawin Mong Banal Ang Aming Buhay\nTanda Ng Aming Pagmamahal\n\nVerse 2\nLahat Ng Aming Mga Pangarap\nMga Gawain At Mga Pagsisikap\nIniaalay Namin Sa Iyo\nUpang Maging Kalugod-lugod\n\nChorus\nTanggapin Mo, O Panginoon\nAng Aming Abang Alay\nGawin Mong Banal Ang Aming Buhay\nTanda Ng Aming Pagmamahal",
-      "source": "verbum_txt_import",
+      "lyrics": "Verse 1\nAlay Namin Sa Iyong Pagdating,\nKabutihan, Pag-asa't Mga Pusong Tapat.\nSamo Namin Ay Iyong Dinggin,\nGalak At Kapayapaan Nawa Ay Kamtin.\n\nVerse 2\nItong Alak At Tinapay, Mga Bungang Alay:\nHalo Ng Pawis At Biyaya Ng Langit.\nSa Aming Pag-ibig Sa Kapwang Kapatid,\nBubunga Ng Buhay Na Iyong Bigay.",
+      "source": "lyrics_dashboard",
       "seasons": [
         "all"
       ],
       "added_at": "2026-07-24T17:02:49.791434+00:00",
       "language": "Tagalog",
-      "updated_at": "2026-11-28T23:32:44.709932+00:00",
+      "updated_at": "2026-12-13T12:16:09.647430+00:00",
       "audio_media": {
         "source": "youtube",
         "basename": "yt:woL_-AX43VQ",
@@ -1372,16 +1401,12 @@
         "display_name": "Alay Namin"
       },
       "gospel_moods": [
-        "reverent",
-        "solemn"
+        "reverent"
       ],
       "audio_preview": {
-        "method": "words",
         "source": "preview",
         "basename": "preview_offertory_alay_namin_10.mp3",
         "start_sec": 8.18,
-        "youtube_id": "woL_-AX43VQ",
-        "youtube_url": "https://www.youtube.com/watch?v=woL_-AX43VQ",
         "display_name": "Alay Namin · 10s",
         "duration_sec": 10
       }
@@ -1533,22 +1558,6 @@
       "updated_at": "2026-09-30T13:24:45.638567+00:00",
       "gospel_moods": [
         "mercy"
-      ]
-    },
-    {
-      "id": "alay_namin_now",
-      "title": "Alay Namin",
-      "author": "",
-      "lyrics": "Verse 1\nAlay Namin Sa Iyong Pagdating,\nKabutihan, Pag-asa't Mga Pusong Tapat.\nSamo Namin Ay Iyong Dinggin,\nGalak At Kapayapaan Nawa Ay Kamtin.\n\nVerse 2\nItong Alak At Tinapay, Mga Bungang Alay:\nHalo Ng Pawis At Biyaya Ng Langit.\nSa Aming Pag-ibig Sa Kapwang Kapatid,\nBubunga Ng Buhay Na Iyong Bigay.",
-      "source": "lyrics_dashboard",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-12-06T04:39:07.904289+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-12-07T17:22:11.247738+00:00",
-      "gospel_moods": [
-        "waiting"
       ]
     },
     {
@@ -2054,56 +2063,6 @@
       ]
     },
     {
-      "id": "dakilang_amen_francisco",
-      "title": "Dakilang Amen (francisco)",
-      "author": "Manoling Francisco",
-      "lyrics": "Chorus\nAmen, Amen, Amen\nAmen, Aleluya\nPurihin Ang Diyos, Purihin Ang Diyos\nAmen, Aleluya\n\nChorus\nAmen, Amen, Amen\nAmen, Aleluya\nPurihin Ang Diyos, Purihin Ang Diyos\nAmen, Aleluya",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-25T03:26:49.550364+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-25T03:26:49.550364+00:00",
-      "gospel_moods": [
-        "triumphant"
-      ]
-    },
-    {
-      "id": "amen_wybat",
-      "title": "Amen (wybat)",
-      "author": "",
-      "lyrics": "Chorus\nAmen, Amen\nAmen, Amen, Amen\nAmen, Amen\nAmen, Amen, Amen",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-25T03:26:49.550448+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-25T03:26:49.550448+00:00",
-      "gospel_moods": [
-        "triumphant",
-        "solemn"
-      ]
-    },
-    {
-      "id": "amen_world_youth_day",
-      "title": "Amen (world Youth Day)",
-      "author": "",
-      "lyrics": "Chorus\nAmen, Amen\nAmen, Amen\nAmen, Amen, Amen\nAmen, Amen",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-25T03:26:49.550528+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-25T03:26:49.550528+00:00",
-      "gospel_moods": [
-        "triumphant",
-        "reverent"
-      ]
-    },
-    {
       "id": "sapagkat_sa_yo_ang_kaharian",
       "title": "Sapagkat Sa'yo Ang Kaharian",
       "author": "Eduardo Hontiveros",
@@ -2118,23 +2077,6 @@
       "gospel_moods": [
         "triumphant",
         "reverent"
-      ]
-    },
-    {
-      "id": "kordero_ng_diyos_hontiveros",
-      "title": "Kordero Ng Diyos (hontiveros)",
-      "author": "Eduardo Hontiveros",
-      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nIpagkaloob Mo Sa Amin Ang Kapayapaan",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-25T03:26:49.551086+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-25T03:26:49.551086+00:00",
-      "gospel_moods": [
-        "mercy",
-        "solemn"
       ]
     },
     {
@@ -2236,91 +2178,6 @@
       "gospel_moods": [
         "mercy",
         "reverent"
-      ]
-    },
-    {
-      "id": "kordero_ng_diyos_marcelo",
-      "title": "Kordero Ng Diyos (marcelo)",
-      "author": "Carlo Magno Marcelo",
-      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-29T06:48:55.110680+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-29T06:48:55.110680+00:00",
-      "gospel_moods": [
-        "mercy",
-        "solemn"
-      ]
-    },
-    {
-      "id": "kordero_ng_diyos_arboleda",
-      "title": "Kordero Ng Diyos (arboleda)",
-      "author": "",
-      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-29T06:48:55.110454+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-29T06:48:55.110454+00:00",
-      "gospel_moods": [
-        "mercy",
-        "solemn"
-      ]
-    },
-    {
-      "id": "kordero_ng_diyos_bukas_palad",
-      "title": "Kordero Ng Diyos (bukas Palad)",
-      "author": "Bukas Palad",
-      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-29T06:48:55.110230+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-29T06:48:55.110230+00:00",
-      "gospel_moods": [
-        "mercy",
-        "solemn"
-      ]
-    },
-    {
-      "id": "kordero_ng_diyos_aquino",
-      "title": "Kordero Ng Diyos (aquino)",
-      "author": "Arnel Aquino",
-      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin, Maawa Ka\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin, Maawa Ka\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-29T06:48:55.109998+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-29T06:48:55.109998+00:00",
-      "gospel_moods": [
-        "mercy",
-        "solemn"
-      ]
-    },
-    {
-      "id": "kordero_ng_diyos_francisco",
-      "title": "Kordero Ng Diyos (francisco)",
-      "author": "Manoling Francisco",
-      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin, Maawa Ka\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin, Maawa Ka\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
-      "source": "verbum_txt_import",
-      "seasons": [
-        "all"
-      ],
-      "added_at": "2026-07-29T06:48:55.109728+00:00",
-      "language": "Tagalog",
-      "updated_at": "2026-07-29T06:48:55.109728+00:00",
-      "gospel_moods": [
-        "mercy",
-        "solemn"
       ]
     },
     {
@@ -2699,6 +2556,40 @@
       "gospel_moods": [
         "waiting"
       ]
+    },
+    {
+      "id": "come_be_our_light",
+      "title": "Come Be Our Light",
+      "author": "",
+      "lyrics": "Verse 1\nWe Are Lost In The Night,\nSearching, Longing For Day.\nWeary, Broken By Sin,\nWe Seek Your Face,\nYearn To Be Saved.\n\nVerse 2\nYou Are Savior Of All,\nSon Of God The Most High.\nYou Alone Bring Us Hope,\nHealing And Strength, Mercy And Light.\n\nRefrain\nCome, Lord Jesus Christ.\nBe With Us Now. Come And Renew Us.\nCome, Oh, Prince Of Peace.\nDwell In Our Hearts. Come, Be Our Way, Our Truth, And Life.\nConquer The Night.\nCome, Be Our Light, Emmanuel.\n\nVerse 3\nSave Us, Emmanuel\nBe Our God With Us Now\nGrant Us Goodness And Grace,\nJustice And Peace, Fullness Of Life.\n\nOutro\nBe With Us Now.\nDwell In Our Hearts.\nConquer The Night.\nCome, Be Our Light.",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-12-13T12:04:22.501678+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:31:10.698721+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:zjMF1QCuelQ",
+        "youtube_id": "zjMF1QCuelQ",
+        "youtube_url": "https://www.youtube.com/watch?v=zjMF1QCuelQ",
+        "display_name": "YouTube"
+      },
+      "gospel_moods": [
+        "waiting",
+        "mercy"
+      ],
+      "audio_preview": {
+        "method": "start",
+        "source": "preview",
+        "basename": "preview_communion_come_be_our_light_10.mp3",
+        "start_sec": 0.0,
+        "youtube_id": "zjMF1QCuelQ",
+        "youtube_url": "https://www.youtube.com/watch?v=zjMF1QCuelQ",
+        "display_name": "Come Be Our Light · 10s",
+        "duration_sec": 10
+      }
     }
   ],
   "recessional": [
@@ -3062,6 +2953,41 @@
       "gospel_moods": [
         "reverent"
       ]
+    },
+    {
+      "id": "mary_s_canticle",
+      "title": "Mary's Canticle",
+      "author": "",
+      "lyrics": "Refrain\nMy Soul Proclaims The Greatness Of The Lord.\nMy Spirit Rejoices In God, My Savior,\nFor He Has Looked With Favor On His Lowly Servant.\nMy Soul Proclaims The Greatness Of The Lord.\n\nVerse 1\nFrom This Day All Generations\nWill Call Me Blessed.\nThe Almighty Has Done Great\nThings For Me And Holy Is His Name.\n\nRefrain\nMy Soul Proclaims The Greatness Of The Lord.\nMy Spirit Rejoices In God, My Savior,\nFor He Has Looked With Favor On His Lowly Servant.\nMy Soul Proclaims The Greatness Of The Lord.\n\nVerse 2\nHe Has Mercy On Those\nWho Fear Him In Every Generation.\nHe Has Shown The Strength Of\nHis Arm And Scattered All The Proud.\n\nRefrain\nMy Soul Proclaims The Greatness Of The Lord.\nMy Spirit Rejoices In God, My Savior,\nFor He Has Looked With Favor On His Lowly Servant.\nMy Soul Proclaims The Greatness Of The Lord.\n\nVerse 3\nHe Has Cast The Mighty From Their\nThrones And Has Lifted Up The Lowly.\nHe Has Filled The Hungry With\nGood Things And Sent The Rich Away.\n\nRefrain\nMy Soul Proclaims The Greatness Of The Lord.\nMy Spirit Rejoices In God, My Savior,\nFor He Has Looked With Favor On His Lowly Servant.\nMy Soul Proclaims The Greatness Of The Lord.\n\nVerse 4\nHe Has Helped His Servant Israel\nAnd Recalled His Promise Of Mercy,\nThe Promise He Made To Abraham\nAnd All His Children Forever.\n\nRefrain\nMy Soul Proclaims The Greatness Of The Lord.\nMy Spirit Rejoices In God, My Savior,\nFor He Has Looked With Favor On His Lowly Servant.\nMy Soul Proclaims The Greatness Of The Lord.",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-12-13T12:08:38.344695+00:00",
+      "language": "English",
+      "updated_at": "2026-12-13T12:31:31.155061+00:00",
+      "audio_media": {
+        "source": "youtube",
+        "basename": "yt:JSfP-T-1nTU",
+        "youtube_id": "JSfP-T-1nTU",
+        "youtube_url": "https://www.youtube.com/watch?v=JSfP-T-1nTU",
+        "display_name": "YouTube"
+      },
+      "gospel_moods": [
+        "triumphant",
+        "mercy",
+        "reverent"
+      ],
+      "audio_preview": {
+        "method": "start",
+        "source": "preview",
+        "basename": "preview_recessional_mary_s_canticle_10.mp3",
+        "start_sec": 0.0,
+        "youtube_id": "JSfP-T-1nTU",
+        "youtube_url": "https://www.youtube.com/watch?v=JSfP-T-1nTU",
+        "display_name": "Mary's Canticle · 10s",
+        "duration_sec": 10
+      }
     }
   ],
   "meditation": [
@@ -3317,7 +3243,179 @@
         "mercy",
         "reverent"
       ]
+    },
+    {
+      "id": "kordero_ng_diyos_hontiveros",
+      "title": "Kordero Ng Diyos (hontiveros)",
+      "author": "Eduardo Hontiveros",
+      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nIpagkaloob Mo Sa Amin Ang Kapayapaan",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-25T03:26:49.551086+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:17:14.233585+00:00",
+      "gospel_moods": [
+        "solemn",
+        "mercy"
+      ]
+    },
+    {
+      "id": "kordero_ng_diyos_marcelo",
+      "title": "Kordero Ng Diyos (marcelo)",
+      "author": "Carlo Magno Marcelo",
+      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-29T06:48:55.110680+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:17:26.653761+00:00",
+      "gospel_moods": [
+        "solemn",
+        "mercy"
+      ]
+    },
+    {
+      "id": "kordero_ng_diyos_arboleda",
+      "title": "Kordero Ng Diyos (arboleda)",
+      "author": "",
+      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-29T06:48:55.110454+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:17:37.977322+00:00",
+      "gospel_moods": [
+        "solemn",
+        "mercy"
+      ]
+    },
+    {
+      "id": "kordero_ng_diyos_bukas_palad",
+      "title": "Kordero Ng Diyos (bukas Palad)",
+      "author": "Bukas Palad",
+      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Sanlibutan\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-29T06:48:55.110230+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:17:47.004874+00:00",
+      "gospel_moods": [
+        "solemn",
+        "mercy"
+      ]
+    },
+    {
+      "id": "kordero_ng_diyos_aquino",
+      "title": "Kordero Ng Diyos (aquino)",
+      "author": "Arnel Aquino",
+      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin, Maawa Ka\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin, Maawa Ka\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-29T06:48:55.109998+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:17:58.206575+00:00",
+      "gospel_moods": [
+        "solemn",
+        "mercy"
+      ]
+    },
+    {
+      "id": "kordero_ng_diyos_francisco",
+      "title": "Kordero Ng Diyos (francisco)",
+      "author": "Manoling Francisco",
+      "lyrics": "Verse 1\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin, Maawa Ka\n\nVerse 2\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nMaawa Ka Sa Amin\nMaawa Ka Sa Amin, Maawa Ka\n\nVerse 3\nKordero Ng Diyos Na Nag-aalis\nNg Mga Kasalanan Ng Mundo\nIpagkaloob Mo Sa Amin\nAng Kapayapaan",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-29T06:48:55.109728+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:18:07.406253+00:00",
+      "gospel_moods": [
+        "solemn",
+        "mercy"
+      ]
+    },
+    {
+      "id": "dakilang_amen_francisco",
+      "title": "Dakilang Amen (francisco)",
+      "author": "Manoling Francisco",
+      "lyrics": "Chorus\nAmen, Amen, Amen\nAmen, Aleluya\nPurihin Ang Diyos, Purihin Ang Diyos\nAmen, Aleluya\n\nChorus\nAmen, Amen, Amen\nAmen, Aleluya\nPurihin Ang Diyos, Purihin Ang Diyos\nAmen, Aleluya",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-25T03:26:49.550364+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:18:55.324737+00:00",
+      "gospel_moods": [
+        "triumphant"
+      ]
+    },
+    {
+      "id": "amen_wybat",
+      "title": "Amen (wybat)",
+      "author": "",
+      "lyrics": "Chorus\nAmen, Amen\nAmen, Amen, Amen\nAmen, Amen\nAmen, Amen, Amen",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-25T03:26:49.550448+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:19:03.396043+00:00",
+      "gospel_moods": [
+        "triumphant",
+        "solemn"
+      ]
+    },
+    {
+      "id": "amen_world_youth_day",
+      "title": "Amen (world Youth Day)",
+      "author": "",
+      "lyrics": "Chorus\nAmen, Amen\nAmen, Amen\nAmen, Amen, Amen\nAmen, Amen",
+      "source": "verbum_txt_import",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-07-25T03:26:49.550528+00:00",
+      "language": "Tagalog",
+      "updated_at": "2026-12-13T12:19:13.779503+00:00",
+      "gospel_moods": [
+        "triumphant",
+        "reverent"
+      ]
     }
   ],
-  "psalms": []
+  "psalms": [
+    {
+      "id": "all_that_i_am_magnificat",
+      "title": "All That I Am Magnificat",
+      "author": "",
+      "lyrics": "Refrain\nAll That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.\n\nVerse 1\nMy Soul Gives Glory To The Lord,\nRejoicing In My Saving God,\nWho Looks Upon Me In My State,\nAnd All The World Will Call Me Blest;\nFor God Works Marvels In My Sight,\nAnd Holy, Holy Is God's Name.\n\nRefrain\nAll That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.\n\nVerse 2\nGod's Mercy Is From Age To Age,\nOn Those Who Follow In Fear;\nWhose Arm Is Power And Strength,\nAnd Scatters All The Proud Of Heart;\nWho Casts The Mighty From Their Thrones\nAnd Raises Up The Lowly Ones!\n\nRefrain\nAll That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.\n\nVerse 3\nGod Fills The Starving With Good Things,\nThe Rich Are Left With Empty Hands;\nProtecting All The Faithful Ones,\nRemembering Israel With Mercy,\nThe Promise Known To Those Before\nAnd To Their Children For Ever!\n\nRefrain\nAll That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.\n\nOutro\nOn The Wings Of My Lord.",
+      "source": "lyrics_dashboard",
+      "seasons": [
+        "all"
+      ],
+      "added_at": "2026-12-13T02:11:57.446969+00:00",
+      "language": "English",
+      "updated_at": "2026-12-13T02:11:57.446969+00:00",
+      "gospel_moods": [
+        "triumphant",
+        "mercy",
+        "journey",
+        "reverent"
+      ]
+    }
+  ]
 }

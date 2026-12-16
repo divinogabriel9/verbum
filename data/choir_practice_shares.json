@@ -899,57 +899,65 @@
         "blocks": [
           {
             "id": "b0-12369c02",
-            "body": "Ang Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri",
             "kind": "chorus",
             "label": "Chorus",
+            "body": "Ang Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
+          },
+          {
+            "id": "bmxkfpiw9w3mr",
+            "kind": "verse",
+            "label": "Verse 2",
+            "body": "",
+            "enabled": false,
+            "voices": []
           },
           {
             "id": "b1-2d5d3903",
-            "body": "Buksan Ang Kandila Ng Buhay\nAng Liwanag Sa Paghihintay\nSa Pagdating Ni Hesus\nNawa’y Pagpalain\nIto Ang Aming Dalangin.",
             "kind": "verse",
             "label": "Verse 1",
+            "body": "Buksan Ang Kandila Ng Buhay\nAng Liwanag Sa Paghihintay\nSa Pagdating Ni Hesus\nNawa’y Pagpalain\nIto Ang Aming Dalangin.",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b2-29a8d75f",
-            "body": "Ang Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri",
             "kind": "chorus",
             "label": "Chorus",
+            "body": "Ang Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b3-1f6b2dc9",
-            "body": "Sa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri.",
             "kind": "outro",
             "label": "Outro",
+            "body": "Sa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri.",
+            "enabled": true,
             "voices": [
               "",
               ""
-            ],
-            "enabled": true
+            ]
           }
         ],
-        "lyrics": "Chorus\nAng Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri\n\nVerse 1\nBuksan Ang Kandila Ng Buhay\nAng Liwanag Sa Paghihintay\nSa Pagdating Ni Hesus\nNawa’y Pagpalain\nIto Ang Aming Dalangin.\n\nChorus\nAng Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri\n\nOutro\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri.",
+        "lyrics": "Chorus\nAng Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri\n\nVerse 2\n\nVerse 1\nBuksan Ang Kandila Ng Buhay\nAng Liwanag Sa Paghihintay\nSa Pagdating Ni Hesus\nNawa’y Pagpalain\nIto Ang Aming Dalangin.\n\nChorus\nAng Panginoon Ay Darating\nAng Pag-ibig N’ya Ay Magniningning\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri\n\nOutro\nSa Harap Ng Altar Kami’y Lumalapit\nUmaawit Ng Masayang Papuri.",
         "hymn_id": "ang_panginoon_ay_darating",
         "section": "entrance",
         "language": "Tagalog",
@@ -964,66 +972,66 @@
         "blocks": [
           {
             "id": "b0-150ab6cb",
-            "body": "Christify The Gifts We Bring To You\nBounty Of The Earth Receive Anew\nTake And Bless The Work Of Our Hands\nChristify These Gifts At Your Command",
             "kind": "verse",
             "label": "Verse 1",
+            "body": "Christify The Gifts We Bring To You\nBounty Of The Earth Receive Anew\nTake And Bless The Work Of Our Hands\nChristify These Gifts At Your Command",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b1-888fc624",
-            "body": "Sun And Moon And Earth And Wind And Rain\nAll The World's Contained In Every Grain\nAll The Toil And Dreams Of Humankind\nAll We Are We Bring As Bread And Wine",
             "kind": "verse",
             "label": "Verse 2",
+            "body": "Sun And Moon And Earth And Wind And Rain\nAll The World's Contained In Every Grain\nAll The Toil And Dreams Of Humankind\nAll We Are We Bring As Bread And Wine",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b2-d3c0fefd",
-            "body": "Turn The Bread And Wine Our Hearts Implore (Turn The Bread And Wine Our Hearts Implore)\nTo The Living Presence Of The Lord (To The Living Presence Of The Lord)\nBlessed And Broken Shared With All In Need (Blessed And Broken Shared With All In Need)\nAll Our Hungers Sacred Bread Will Feed",
             "kind": "verse",
             "label": "Verse 3",
+            "body": "Turn The Bread And Wine Our Hearts Implore (Turn The Bread And Wine Our Hearts Implore)\nTo The Living Presence Of The Lord (To The Living Presence Of The Lord)\nBlessed And Broken Shared With All In Need (Blessed And Broken Shared With All In Need)\nAll Our Hungers Sacred Bread Will Feed",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b3-dfadc749",
-            "body": "With This Bread And Wine You Christify (With This Bread And Wine You Christify)\nNow Our Deepest Thirst You Satisfy (Now Our Deepest Thirst You Satisfy)\nWe Who By This Bread You Sanctify (We Who By This Bread You Sanctify)\nDraw The World For You To Christify",
             "kind": "verse",
             "label": "Verse 4",
+            "body": "With This Bread And Wine You Christify (With This Bread And Wine You Christify)\nNow Our Deepest Thirst You Satisfy (Now Our Deepest Thirst You Satisfy)\nWe Who By This Bread You Sanctify (We Who By This Bread You Sanctify)\nDraw The World For You To Christify",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b4-4c0e69b0",
-            "body": "We Who By This Bread You Sanctify (We Who By This Bread You Sanctify)\nDraw The World For You To Christify",
             "kind": "verse",
             "label": "Verse 5",
+            "body": "We Who By This Bread You Sanctify (We Who By This Bread You Sanctify)\nDraw The World For You To Christify",
+            "enabled": true,
             "voices": [
               "",
               ""
-            ],
-            "enabled": true
+            ]
           }
         ],
         "lyrics": "Verse 1\nChristify The Gifts We Bring To You\nBounty Of The Earth Receive Anew\nTake And Bless The Work Of Our Hands\nChristify These Gifts At Your Command\n\nVerse 2\nSun And Moon And Earth And Wind And Rain\nAll The World's Contained In Every Grain\nAll The Toil And Dreams Of Humankind\nAll We Are We Bring As Bread And Wine\n\nVerse 3\nTurn The Bread And Wine Our Hearts Implore (Turn The Bread And Wine Our Hearts Implore)\nTo The Living Presence Of The Lord (To The Living Presence Of The Lord)\nBlessed And Broken Shared With All In Need (Blessed And Broken Shared With All In Need)\nAll Our Hungers Sacred Bread Will Feed\n\nVerse 4\nWith This Bread And Wine You Christify (With This Bread And Wine You Christify)\nNow Our Deepest Thirst You Satisfy (Now Our Deepest Thirst You Satisfy)\nWe Who By This Bread You Sanctify (We Who By This Bread You Sanctify)\nDraw The World For You To Christify\n\nVerse 5\nWe Who By This Bread You Sanctify (We Who By This Bread You Sanctify)\nDraw The World For You To Christify",
@@ -1041,95 +1049,95 @@
         "blocks": [
           {
             "id": "b0-64b61086",
-            "body": "Panginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.",
             "kind": "chorus",
             "label": "Chorus",
+            "body": "Panginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b1-1d0b69a0",
-            "body": "Buhay Naming Nalilihis\nSa Pagkukulang At Pagmamalabis.\nAkayin Kami Upang Makabalik\nSa Daan Ng Iyong Pag-ibig.",
             "kind": "verse",
             "label": "Verse 1",
+            "body": "Buhay Naming Nalilihis\nSa Pagkukulang At Pagmamalabis.\nAkayin Kami Upang Makabalik\nSa Daan Ng Iyong Pag-ibig.",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b2-26eed0ed",
-            "body": "Panginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.",
             "kind": "chorus",
             "label": "Chorus",
+            "body": "Panginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b3-07ce0e5e",
-            "body": "Kapwa Naming Hinuhusganhan\nO Tinatanggihang Damayan.\nImulat Kami Sa Katotohanang\nSila Ay Iyong Kalarawan.",
             "kind": "verse",
             "label": "Verse 2",
+            "body": "Kapwa Naming Hinuhusganhan\nO Tinatanggihang Damayan.\nImulat Kami Sa Katotohanang\nSila Ay Iyong Kalarawan.",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b4-204d40a5",
-            "body": "Panginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.",
             "kind": "chorus",
             "label": "Chorus",
+            "body": "Panginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b5-2df516c3",
-            "body": "Turuan Kaming Mamuhay Nang Payak,\nTuklasin Ang Bukal Ng Galak.\nBiyaya Mo'y Sapat Para Sa Lahat\nDahil Pag-ibig Mo Ay Tapat.",
             "kind": "verse",
             "label": "Verse 3",
+            "body": "Turuan Kaming Mamuhay Nang Payak,\nTuklasin Ang Bukal Ng Galak.\nBiyaya Mo'y Sapat Para Sa Lahat\nDahil Pag-ibig Mo Ay Tapat.",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b6-44e35f53",
-            "body": "Panginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\nO Dakilang Mesiyas... Namin.",
             "kind": "outro",
             "label": "Outro",
+            "body": "Panginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\nO Dakilang Mesiyas... Namin.",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           }
         ],
         "lyrics": "Chorus\nPanginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\n\nVerse 1\nBuhay Naming Nalilihis\nSa Pagkukulang At Pagmamalabis.\nAkayin Kami Upang Makabalik\nSa Daan Ng Iyong Pag-ibig.\n\nChorus\nPanginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\n\nVerse 2\nKapwa Naming Hinuhusganhan\nO Tinatanggihang Damayan.\nImulat Kami Sa Katotohanang\nSila Ay Iyong Kalarawan.\n\nChorus\nPanginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\n\nVerse 3\nTuruan Kaming Mamuhay Nang Payak,\nTuklasin Ang Bukal Ng Galak.\nBiyaya Mo'y Sapat Para Sa Lahat\nDahil Pag-ibig Mo Ay Tapat.\n\nOutro\nPanginoong Hesus, Puso Nami'y Tigib\nNg Pag-asa At Tahimik Na Pananabik\nSa Iyong Pagsilang Sa Aming Piling,\nO Dakilang Mesiyas Namin.\nO Dakilang Mesiyas... Namin.",
@@ -1147,93 +1155,93 @@
         "blocks": [
           {
             "id": "b0-95ccc207",
-            "body": "We Await Your Coming To The World\nYou Begotten Of God's Eternal Love\nLord Jesus, Be Now Born Amongst Us\nDraw The World Back To God's Heart",
             "kind": "verse",
             "label": "Verse 1",
+            "body": "We Await Your Coming To The World\nYou Begotten Of God's Eternal Love\nLord Jesus, Be Now Born Amongst Us\nDraw The World Back To God's Heart",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b1-31cf8cec",
-            "body": "We Await Your Coming To The World\nYou Begotten Of God's Eternal Love\nLord Jesus, Be Now Born Amongst Us\nDraw The World Back To God's Heart",
             "kind": "verse",
             "label": "Verse 2",
+            "body": "We Await Your Coming To The World\nYou Begotten Of God's Eternal Love\nLord Jesus, Be Now Born Amongst Us\nDraw The World Back To God's Heart",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b2-3e722a9d",
-            "body": "We Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)",
             "kind": "verse",
             "label": "Verse 3",
+            "body": "We Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b3-9891dc5a",
-            "body": "We Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)",
             "kind": "verse",
             "label": "Verse 4",
+            "body": "We Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b4-0725a508",
-            "body": "We Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)",
             "kind": "verse",
             "label": "Verse 5",
+            "body": "We Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b5-6951e017",
-            "body": "We Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)",
             "kind": "verse",
             "label": "Verse 6",
+            "body": "We Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b6-79c5c507",
-            "body": "Lord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\nDraw Us To God's Heart",
             "kind": "outro",
             "label": "Outro",
+            "body": "Lord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\nDraw Us To God's Heart",
+            "enabled": true,
             "voices": [
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           }
         ],
         "lyrics": "Verse 1\nWe Await Your Coming To The World\nYou Begotten Of God's Eternal Love\nLord Jesus, Be Now Born Amongst Us\nDraw The World Back To God's Heart\n\nVerse 2\nWe Await Your Coming To The World\nYou Begotten Of God's Eternal Love\nLord Jesus, Be Now Born Amongst Us\nDraw The World Back To God's Heart\n\nVerse 3\nWe Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\n\nVerse 4\nWe Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\n\nVerse 5\nWe Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\n\nVerse 6\nWe Await Your Coming To The World (You Left Your Heavenly Home)\nYou Begotten Of God's Eternal Love (So To Lead Us In Our True Home)\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\n\nOutro\nLord Jesus, Be Now Born Amongst Us (Lord Jesus, We Wait Await You)\nDraw The World Back To God's Heart (Draw Us To God's Heart)\nDraw Us To God's Heart",
@@ -1251,78 +1259,78 @@
         "blocks": [
           {
             "id": "b0-e1f3c236",
-            "body": "Balang Araw Ang Liwanag\nMatatanaw Ng Bulag\nAng Kagandahan Ng Umaga\nPagmamasdan Sa Tuwina",
             "kind": "verse",
             "label": "Verse 1",
+            "body": "Balang Araw Ang Liwanag\nMatatanaw Ng Bulag\nAng Kagandahan Ng Umaga\nPagmamasdan Sa Tuwina",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b1-07a89deb",
-            "body": "Aleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos",
             "kind": "chorus",
             "label": "Chorus",
+            "body": "Aleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos",
+            "enabled": true,
             "voices": [
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b2-3c398479",
-            "body": "Balang Araw Mumutawi\nSa Bibig Ng Mga Pipi\nPasasalamat At Papuri\nAwit Ng Luwalhati",
             "kind": "verse",
             "label": "Verse 2",
+            "body": "Balang Araw Mumutawi\nSa Bibig Ng Mga Pipi\nPasasalamat At Papuri\nAwit Ng Luwalhati",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b3-341f6118",
-            "body": "Aleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos",
             "kind": "chorus",
             "label": "Chorus",
+            "body": "Aleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos",
+            "enabled": true,
             "voices": [
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b4-35d4f4c5",
-            "body": "Balang Araw Tatakbo\nAng Pilay At Ang Lumpo\nMagsasayaw Sa Kagalakan\nIindak Sa Katuwaan",
             "kind": "verse",
             "label": "Verse 3",
+            "body": "Balang Araw Tatakbo\nAng Pilay At Ang Lumpo\nMagsasayaw Sa Kagalakan\nIindak Sa Katuwaan",
+            "enabled": true,
             "voices": [
               "",
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           },
           {
             "id": "b5-70faee0c",
-            "body": "Aleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos",
             "kind": "chorus",
             "label": "Chorus",
+            "body": "Aleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos",
+            "enabled": true,
             "voices": [
               "",
               "",
               ""
-            ],
-            "enabled": true
+            ]
           }
         ],
         "lyrics": "Verse 1\nBalang Araw Ang Liwanag\nMatatanaw Ng Bulag\nAng Kagandahan Ng Umaga\nPagmamasdan Sa Tuwina\n\nChorus\nAleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos\n\nVerse 2\nBalang Araw Mumutawi\nSa Bibig Ng Mga Pipi\nPasasalamat At Papuri\nAwit Ng Luwalhati\n\nChorus\nAleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos\n\nVerse 3\nBalang Araw Tatakbo\nAng Pilay At Ang Lumpo\nMagsasayaw Sa Kagalakan\nIindak Sa Katuwaan\n\nChorus\nAleluya, Aleluya\nNarito Na'ng Manunubos\nLuwalhatiin Ang Diyos",
@@ -1333,6 +1341,121 @@
         "slot_label": "Recessional",
         "youtube_id": "wx1_gBscKOU",
         "youtube_url": "https://www.youtube.com/watch?v=wx1_gBscKOU"
+      },
+      {
+        "title": "All That I Am Magnificat",
+        "author": "",
+        "blocks": [
+          {
+            "id": "b0-5d58807a",
+            "kind": "chorus",
+            "label": "Refrain",
+            "body": "All That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.",
+            "enabled": true,
+            "voices": [
+              "",
+              "",
+              ""
+            ]
+          },
+          {
+            "id": "b1-6fda7fec",
+            "kind": "verse",
+            "label": "Verse 1",
+            "body": "My Soul Gives Glory To The Lord,\nRejoicing In My Saving God,\nWho Looks Upon Me In My State,\nAnd All The World Will Call Me Blest;\nFor God Works Marvels In My Sight,\nAnd Holy, Holy Is God's Name.",
+            "enabled": true,
+            "voices": [
+              "man",
+              "man",
+              "woman",
+              "woman",
+              "man",
+              "man"
+            ]
+          },
+          {
+            "id": "b2-1d86928b",
+            "kind": "chorus",
+            "label": "Refrain",
+            "body": "All That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.",
+            "enabled": true,
+            "voices": [
+              "",
+              "",
+              ""
+            ]
+          },
+          {
+            "id": "b3-80e290f9",
+            "kind": "verse",
+            "label": "Verse 2",
+            "body": "God's Mercy Is From Age To Age,\nOn Those Who Follow In Fear;\nWhose Arm Is Power And Strength,\nAnd Scatters All The Proud Of Heart;\nWho Casts The Mighty From Their Thrones\nAnd Raises Up The Lowly Ones!",
+            "enabled": true,
+            "voices": [
+              "man",
+              "man",
+              "woman",
+              "woman",
+              "man",
+              "man"
+            ]
+          },
+          {
+            "id": "b4-3d2e24eb",
+            "kind": "chorus",
+            "label": "Refrain",
+            "body": "All That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.",
+            "enabled": true,
+            "voices": [
+              "",
+              "",
+              ""
+            ]
+          },
+          {
+            "id": "b5-a996b007",
+            "kind": "verse",
+            "label": "Verse 3",
+            "body": "God Fills The Starving With Good Things,\nThe Rich Are Left With Empty Hands;\nProtecting All The Faithful Ones,\nRemembering Israel With Mercy,\nThe Promise Known To Those Before\nAnd To Their Children For Ever!",
+            "enabled": true,
+            "voices": [
+              "man",
+              "man",
+              "woman",
+              "woman",
+              "man",
+              "man"
+            ]
+          },
+          {
+            "id": "b6-a524dd5a",
+            "kind": "chorus",
+            "label": "Refrain",
+            "body": "All That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.",
+            "enabled": true,
+            "voices": [
+              "",
+              "",
+              ""
+            ]
+          },
+          {
+            "id": "b7-c533105f",
+            "kind": "outro",
+            "label": "Outro",
+            "body": "On The Wings Of My Lord.",
+            "enabled": true,
+            "voices": [
+              ""
+            ]
+          }
+        ],
+        "lyrics": "Refrain\nAll That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.\n\nVerse 1\nMy Soul Gives Glory To The Lord,\nRejoicing In My Saving God,\nWho Looks Upon Me In My State,\nAnd All The World Will Call Me Blest;\nFor God Works Marvels In My Sight,\nAnd Holy, Holy Is God's Name.\n\nRefrain\nAll That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.\n\nVerse 2\nGod's Mercy Is From Age To Age,\nOn Those Who Follow In Fear;\nWhose Arm Is Power And Strength,\nAnd Scatters All The Proud Of Heart;\nWho Casts The Mighty From Their Thrones\nAnd Raises Up The Lowly Ones!\n\nRefrain\nAll That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.\n\nVerse 3\nGod Fills The Starving With Good Things,\nThe Rich Are Left With Empty Hands;\nProtecting All The Faithful Ones,\nRemembering Israel With Mercy,\nThe Promise Known To Those Before\nAnd To Their Children For Ever!\n\nRefrain\nAll That I Am Sings Of The God\nWho Brings New Life To Birth In Me.\nMy Spirit Soars On The Wings Of My Lord.\n\nOutro\nOn The Wings Of My Lord.",
+        "hymn_id": "all_that_i_am_magnificat",
+        "section": "psalms",
+        "language": "English",
+        "slot_key": "psalms",
+        "slot_label": "Psalms"
       }
     ],
     "optional_pin": null,

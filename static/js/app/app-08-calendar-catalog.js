@@ -559,6 +559,7 @@
         const kyrieSlideSel = $("flow-kyrie-tagalog-slide");
         body.kyrie_tagalog_slide = kyrieSlideSel && kyrieSlideSel.value === "2" ? 2 : 1;
         body.mass_language = currentMassSurfaceLanguage();
+        body.simbang_gabi = currentSimbangGabi(date);
         body.hymn_lyrics_layout = readHymnLyricsLayout();
         body.show_hymn_section_labels = readHymnSectionLabels();
         body.hymn_lyric_overrides = buildHymnLyricOverridesPayload();
@@ -644,6 +645,7 @@
           kyrie_choice: body.kyrie_choice || "english",
           kyrie_tagalog_slide: body.kyrie_tagalog_slide || 1,
           mass_language: body.mass_language || "english",
+          simbang_gabi: body.simbang_gabi || "",
           hymn_lyrics_layout: body.hymn_lyrics_layout || "dual",
           hymn_body_align: (body.hymn_typography && body.hymn_typography.default && body.hymn_typography.default.body_align) || "center",
           show_hymn_section_labels: !!body.show_hymn_section_labels,

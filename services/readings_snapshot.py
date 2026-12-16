@@ -15,6 +15,7 @@ from services.liturgical_calendar import get_liturgical_color
 from services.lectionary_service import get_liturgical_data, payload_complete
 from services.lectionary_store import get_cached
 from services.mass_language import normalize_mass_language
+from services.simbang_gabi import liturgical_color_for_payload, resolve_simbang_gabi
 from services.mass_text_format import synopsis_from_reading
 from services.usccb_readings import (
     collect_psalm_refrain_options,
@@ -23,7 +24,7 @@ from services.usccb_readings import (
 )
 
 # Memory keys are (date, language) tuples.
-_MEMORY: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
+_MEMORY: dict[tuple[str, str, str], tuple[float, dict[str, Any]]] = {}
 _MEMORY_TTL_S = 600.0
 _MEMORY_INCOMPLETE_TTL_S = 15.0
 
@@ -50,7 +51,7 @@ def _liturgical_json(lc: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
 
 
 def _build_payload(d: str, data: dict[str, Any]) -> dict[str, Any]:
-    liturgical_color = get_liturgical_color(d)
+    liturgical_color = liturgical_color_for_payload(get_liturgical_color(d), data)
     gospel_text = (data.get("gospel_text") or "").strip()
     # Always re-derive the slide quote from the gospel body so a stale/bad
     # cached ``gospel_slide_quote`` cannot poison the Mass Builder dropdown.
@@ -102,6 +103,7 @@ def _build_payload(d: str, data: dict[str, Any]) -> dict[str, Any]:
         "gospel_slide_quote": gospel_slide_quote,
         "readings_complete": payload_complete(data),
         "readings_language": str(data.get("readings_language") or "english"),
+        "simbang_gabi": data.get("simbang_gabi") or None,
     }
 
 
@@ -110,6 +112,7 @@ def readings_snapshot(
     *,
     force_refresh: bool = False,
     language: str = "english",
+    simbang_gabi: str = "",
 ) -> tuple[dict[str, Any], bool]:
     """
     Return (payload, served_from_persistent_cache).
@@ -122,7 +125,9 @@ def readings_snapshot(
         return {"ok": False, "error": "Date required (YYYY-MM-DD)."}, False
 
     lang = normalize_mass_language(language)
-    mem_key = (d, lang)
+    sg_info = resolve_simbang_gabi(d, simbang_gabi)
+    sg_key = sg_info.schedule if sg_info else ""
+    mem_key = (d, lang, sg_key)
 
     now = time.monotonic()
     if force_refresh:
@@ -136,8 +141,14 @@ def readings_snapshot(
             if age < ttl:
                 return mem[1], True
 
-    had_persistent = False if lang in {"tagalog", "cebuano"} else get_cached(d) is not None
-    data = get_liturgical_data(d, force_refresh=force_refresh, language=lang)
+    cache_date = sg_info.readings_date if sg_info else d
+    had_persistent = False if lang in {"tagalog", "cebuano"} else get_cached(cache_date) is not None
+    data = get_liturgical_data(
+        d,
+        force_refresh=force_refresh,
+        language=lang,
+        simbang_gabi=sg_key,
+    )
     if not data:
         payload = {
             "ok": False,
@@ -148,7 +159,7 @@ def readings_snapshot(
 
     payload = _build_payload(d, data)
     _MEMORY[mem_key] = (now, payload)
-    return payload, had_persistent or (lang not in {"tagalog", "cebuano"} and get_cached(d) is not None)
+    return payload, had_persistent or (lang not in {"tagalog", "cebuano"} and get_cached(cache_date) is not None)
 
 
 def warm_readings_for_date(date: str) -> None:

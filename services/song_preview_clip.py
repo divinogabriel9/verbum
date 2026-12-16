@@ -965,8 +965,12 @@ def _download_video_attempts() -> list[dict[str, Any]]:
         f"b[height<={INSTRUMENTAL_MAX_HEIGHT}][ext=mp4]/"
         f"bv*[height<={INSTRUMENTAL_MAX_HEIGHT}]+ba/b[height<={INSTRUMENTAL_MAX_HEIGHT}]/b"
     )
-    attempts: list[dict[str, Any]] = []
-    for client in ("web", "ios", "android", "tv", "mweb"):
+    # Default clients first. Forcing web/ios/android hits YouTube's SABR
+    # experiment: those URLs 403, and the n-challenge solver never runs.
+    attempts: list[dict[str, Any]] = [
+        {"format": fmt, "merge_output_format": "mp4"},
+    ]
+    for client in ("tv", "mweb", "ios", "android", "web"):
         attempts.append(
             {
                 "format": fmt,
@@ -974,7 +978,6 @@ def _download_video_attempts() -> list[dict[str, Any]]:
                 "extractor_args": {"youtube": {"player_client": [client]}},
             }
         )
-    attempts.append({"format": fmt, "merge_output_format": "mp4"})
     return attempts
 
 

@@ -444,6 +444,11 @@ def _resolve_saved_video_path(
         if path:
             temp_assets.append(path)
             return path
+    if parish_storage_ready():
+        path = _materialize_storage_asset(session, f"shared/{key}", suffix=".mp4")
+        if path:
+            temp_assets.append(path)
+            return path
     return None
 
 
@@ -1508,6 +1513,7 @@ def _preview_to_json(p: PreviewPayload) -> dict[str, Any]:
         "gospel_acclamation": getattr(p, "gospel_acclamation", "") or "",
         "readings_complete": p.readings_complete,
         "readings_language": getattr(p, "readings_language", None) or "english",
+        "simbang_gabi": getattr(p, "simbang_gabi", None),
     }
 
 
@@ -1604,6 +1610,11 @@ class PreviewBody(BaseModel):
     mass_language: str = Field(
         "english",
         description="Mass language: english | tagalog | cebuano (Cebuano → Sulugoon readings).",
+        max_length=16,
+    )
+    simbang_gabi: str = Field(
+        "",
+        description="Simbang Gabi schedule for Dec 15–24: dawn | evening (blank = regular Mass).",
         max_length=16,
     )
 
@@ -1841,6 +1852,11 @@ class GenerateBody(BaseModel):
     mass_language: str = Field(
         "english",
         description="Order of Mass surface language: english | tagalog | cebuano.",
+        max_length=16,
+    )
+    simbang_gabi: str = Field(
+        "",
+        description="Simbang Gabi schedule for Dec 15–24: dawn | evening (blank = regular Mass).",
         max_length=16,
     )
     hymn_lyrics_layout: str = Field(
@@ -4138,6 +4154,209 @@ def api_list_saved_media(
     }
 
 
+class RiteMediaLinkBody(BaseModel):
+    kind: str = Field(..., max_length=10)
+    slot: str = Field(..., max_length=80)
+    item: Optional[dict[str, Any]] = None
+
+
+def _rite_media_payload(session: Optional[AuthSession]) -> dict[str, Any]:
+    from services import rite_media_store as store
+
+    user_id = str(session.user.user_id) if session and session.user and session.user.user_id else ""
+    links = store.merged_links(_session_parish_id(session), user_id)
+    out: dict[str, Any] = {"ok": True, "audio": {}, "video": {}}
+    for kind in ("audio", "video"):
+        folder = store.storage_folder(kind)
+        for slot, ref in (links.get(kind) or {}).items():
+            out[kind][slot] = {
+                "basename": ref["basename"],
+                "display_name": ref.get("display_name") or ref["basename"],
+                "url": upload_file_url(f"{folder}/{ref['basename']}"),
+                "link_scope": ref.get("link_scope") or "parish",
+            }
+    return out
+
+
+@app.get("/api/rite-media")
+def api_get_rite_media(
+    session: Optional[AuthSession] = Depends(require_approved_membership),
+) -> dict[str, Any]:
+    return _rite_media_payload(session)
+
+
+@app.put("/api/rite-media")
+def api_set_rite_media(
+    body: RiteMediaLinkBody,
+    session: Optional[AuthSession] = Depends(require_approved_membership),
+) -> dict[str, Any]:
+    from services import rite_media_store as store
+
+    kind = store.clean_kind(body.kind)
+    slot = store.clean_slot(body.slot)
+    if not kind or not slot:
+        raise HTTPException(status_code=400, detail="Unknown rite media slot.")
+    is_sa = (not auth_enabled()) or bool(session and is_superadmin_user(session.user))
+    parish_id = _session_parish_id(session)
+    user_id = str(session.user.user_id) if session and session.user and session.user.user_id else ""
+    if not is_sa and not parish_id and auth_enabled():
+        raise HTTPException(status_code=403, detail="Join a parish to link media.")
+    item = None
+    if body.item is not None:
+        item = store.clean_item(kind, body.item)
+        if not item:
+            raise HTTPException(status_code=400, detail="Invalid media file.")
+        rel = f"{store.storage_folder(kind)}/{item['basename']}"
+        local = _resolve_child_file(_UPLOAD_DIR / store.storage_folder(kind), item["basename"])
+        payload = None if local else _load_upload_bytes_from_storage(session, rel)
+        if not local and not payload:
+            raise HTTPException(status_code=404, detail="File not found in the Media library.")
+        if is_sa and parish_storage_ready():
+            raw = local.read_bytes() if local else payload[0]
+            try:
+                upload_shared_asset(
+                    relative_path=f"shared/{rel}",
+                    raw=raw,
+                    content_type="video/mp4" if kind == "video" else "audio/mpeg",
+                    upsert=True,
+                )
+            except Exception:
+                logger.warning("Could not share rite media %s", rel, exc_info=True)
+                raise HTTPException(status_code=502, detail="Could not save this file as a default.")
+    store.set_link(
+        scope_kind="default" if is_sa else "parish",
+        kind=kind,
+        slot=slot,
+        item=item,
+        parish_id=parish_id,
+        user_id=user_id,
+    )
+    return _rite_media_payload(session)
+
+
+class RiteMediaFetchBody(BaseModel):
+    slot: str = Field(..., max_length=80)
+    youtube_url: str = Field(..., max_length=400)
+    title: str = Field("", max_length=120)
+
+
+_RITE_FETCH_JOBS: dict[str, dict[str, Any]] = {}
+_RITE_FETCH_LOCK = threading.Lock()
+
+
+def _rite_fetch_public(job: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "ok": True,
+        "job_id": job["id"],
+        "slot": job["slot"],
+        "status": job["status"],
+        "percent": job["percent"],
+        "stage": job["stage"],
+        "error": job["error"],
+        "media": job["media"],
+    }
+
+
+def _run_rite_fetch_job(job_id: str, session: Optional[AuthSession]) -> None:
+    from services.song_preview_clip import build_instrumental_video, end_preview_job, try_begin_preview_job
+
+    with _RITE_FETCH_LOCK:
+        job = _RITE_FETCH_JOBS.get(job_id)
+    if not job:
+        return
+
+    def update(**fields: Any) -> None:
+        with _RITE_FETCH_LOCK:
+            job.update(fields)
+
+    if not try_begin_preview_job():
+        update(status="error", error="A media fetch is already running. Wait for it to finish.")
+        return
+    update(status="running", stage="download", percent=2)
+    name = f"video_rite_{uuid.uuid4().hex[:12]}.mp4"
+    dest = _SAVED_MEDIA_VIDEO_DIR / name
+    try:
+        build_instrumental_video(
+            youtube_url=job["youtube_url"],
+            dest_path=dest,
+            progress_cb=lambda pct, stage: update(percent=int(pct), stage=str(stage)),
+        )
+        display = (job["title"] or job["slot"].replace("::", " · "))[:200] + " · video"
+        _register_saved_media_meta(session, name, display, "video")
+        url = _upload_saved_media_url(
+            session=session,
+            local_path=dest,
+            relative_path=f"saved_media/video/{name}",
+            content_type="video/mp4",
+            local_url=upload_file_url(f"saved_media/video/{name}"),
+        )
+        update(
+            status="done",
+            percent=100,
+            stage="done",
+            media={"basename": name, "display_name": display, "url": url},
+        )
+    except Exception as exc:
+        logger.warning("Rite media fetch failed for %s", job.get("slot"), exc_info=True)
+        update(status="error", error=str(exc)[:240] or "Could not download this video.")
+    finally:
+        end_preview_job()
+
+
+@app.post("/api/rite-media/fetch-job")
+def api_start_rite_media_fetch(
+    body: RiteMediaFetchBody,
+    session: Optional[AuthSession] = Depends(require_approved_membership),
+) -> dict[str, Any]:
+    from services import rite_media_store as store
+    from services.song_catalog import parse_youtube_video_id
+
+    slot = store.clean_slot(body.slot)
+    if not slot:
+        raise HTTPException(status_code=400, detail="Unknown rite media slot.")
+    video_id = parse_youtube_video_id(body.youtube_url)
+    if not video_id:
+        raise HTTPException(status_code=400, detail="Enter a valid YouTube URL.")
+    owner = str(session.user.user_id) if session and session.user and session.user.user_id else ""
+    with _RITE_FETCH_LOCK:
+        for old_id in list(_RITE_FETCH_JOBS)[:-30]:
+            _RITE_FETCH_JOBS.pop(old_id, None)
+        for existing in _RITE_FETCH_JOBS.values():
+            if existing["owner"] == owner and existing["status"] in {"queued", "running"}:
+                return _rite_fetch_public(existing)
+        job_id = uuid.uuid4().hex[:12]
+        job = {
+            "id": job_id,
+            "owner": owner,
+            "slot": slot,
+            "title": " ".join(str(body.title or "").split()),
+            "youtube_url": "https://www.youtube.com/watch?v=" + video_id,
+            "status": "queued",
+            "percent": 0,
+            "stage": "queued",
+            "error": "",
+            "media": None,
+        }
+        _RITE_FETCH_JOBS[job_id] = job
+    threading.Thread(
+        target=_run_rite_fetch_job, args=(job_id, session), name="rite-media-fetch", daemon=True
+    ).start()
+    return _rite_fetch_public(job)
+
+
+@app.get("/api/rite-media/fetch-job/{job_id}")
+def api_get_rite_media_fetch(
+    job_id: str,
+    session: Optional[AuthSession] = Depends(require_approved_membership),
+) -> dict[str, Any]:
+    owner = str(session.user.user_id) if session and session.user and session.user.user_id else ""
+    with _RITE_FETCH_LOCK:
+        job = _RITE_FETCH_JOBS.get(str(job_id or "").strip())
+        if not job or job["owner"] != owner:
+            raise HTTPException(status_code=404, detail="Job not found.")
+        return _rite_fetch_public(job)
+
+
 @app.get("/api/rite-preview-text")
 def api_rite_preview_text(
     section: str,
@@ -5998,6 +6217,7 @@ def api_readings(
     date: str,
     refresh: bool = False,
     lang: str = "english",
+    simbang_gabi: str = "",
     _session: Optional[AuthSession] = Depends(optional_session),
 ) -> JSONResponse:
     """Fast lectionary readings for dashboard cards (no song discovery).
@@ -6007,7 +6227,7 @@ def api_readings(
     ``lang=tagalog`` pulls Tagalog reading texts.
     """
     payload, from_cache = readings_snapshot(
-        date.strip(), force_refresh=refresh, language=lang
+        date.strip(), force_refresh=refresh, language=lang, simbang_gabi=simbang_gabi
     )
     if not payload.get("ok"):
         raise HTTPException(
@@ -6044,6 +6264,7 @@ async def api_preview(
         readings_only=body.readings_only,
         force_refresh=body.refresh,
         language=body.mass_language,
+        simbang_gabi=body.simbang_gabi,
     )
     return _preview_to_json(p)
 
@@ -6409,6 +6630,7 @@ def api_generate(
                     hymn_layout_overrides=body.hymn_layout_overrides,
                     video_replacements=video_paths or None,
                     mass_language=body.mass_language,
+                    simbang_gabi=body.simbang_gabi,
                     show_hymn_section_labels=bool(body.show_hymn_section_labels),
                     slide_kinds=slide_kinds_payload,
                     parish_deck_dna=parish_dna,
@@ -7014,6 +7236,7 @@ async def api_regenerate_pptx(
             hymn_layout_overrides=body.hymn_layout_overrides,
             video_replacements=video_paths or None,
             mass_language=body.mass_language,
+            simbang_gabi=body.simbang_gabi,
             show_hymn_section_labels=bool(body.show_hymn_section_labels),
             parish_deck_dna=parish_dna,
         )

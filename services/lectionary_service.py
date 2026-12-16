@@ -12,6 +12,11 @@ from services.usccb_client import USCCB_HTTP_CHALLENGE, get_usccb_soup
 from services.mass_language import normalize_mass_language
 from services.mass_text_format import reading_body_is_usable
 from services.ph_calendar import apply_philippines_title
+from services.simbang_gabi import (
+    apply_simbang_gabi_to_payload,
+    resolve_simbang_gabi,
+    static_readings_payload,
+)
 from services.usccb_readings import (
     collect_psalm_refrain_options,
     ensure_celebration_day_suffix,
@@ -184,13 +189,15 @@ def fetch_liturgical_data_live(date: str, *, use_readings_cache: bool = True) ->
     print("Fetching:", url)
 
     try:
-        response = requests.get(url, timeout=10)
+        data = static_readings_payload(date)
+        if data is None:
+            response = requests.get(url, timeout=10)
 
-        if response.status_code != 200:
-            print(f"API Error: {response.status_code}")
-            return None
+            if response.status_code != 200:
+                print(f"API Error: {response.status_code}")
+                return None
 
-        data = response.json()
+            data = response.json()
         readings = data.get("readings", {})
         source_url = data.get("usccbLink", "")
         gospel_reference = readings.get("gospel", "") or ""
@@ -216,6 +223,8 @@ def fetch_liturgical_data_live(date: str, *, use_readings_cache: bool = True) ->
             psalm_verses = (blocks.get("psalm_verses") or "").strip()
             second_reading_text = (blocks.get("second_reading") or "").strip()
             gospel_text = (blocks.get("gospel") or "").strip()
+            if not psalm_response:
+                psalm_response = str(data.get("psalmResponse") or "").strip()
 
             # The lectionary API occasionally omits a reference (the first reading
             # is missing for some dates). Fall back to the citation scraped from USCCB.
@@ -416,6 +425,7 @@ def get_liturgical_data(
     use_cache: bool = True,
     force_refresh: bool = False,
     language: str = "english",
+    simbang_gabi: str = "",
 ) -> dict | None:
     """
     Liturgical data for Mass date YYYY-MM-DD.
@@ -424,7 +434,20 @@ def get_liturgical_data(
 
     When ``language`` is ``tagalog``, reads Awit at Papuri (separate JSON cache;
     does not write English SQLite rows). ``cebuano`` reads Sulugoon the same way.
+
+    ``simbang_gabi`` (``dawn`` | ``evening``) loads the readings that Simbang Gabi
+    night uses (see ``services.simbang_gabi``) while keeping the Mass date.
     """
+    sg_info = resolve_simbang_gabi(date, simbang_gabi)
+    if sg_info is not None:
+        base = get_liturgical_data(
+            sg_info.readings_date,
+            use_cache=use_cache,
+            force_refresh=force_refresh,
+            language=language,
+        )
+        return apply_simbang_gabi_to_payload(base, sg_info)
+
     lang = normalize_mass_language(language)
     if lang == "tagalog":
         payload = fetch_tagalog_liturgical_data(

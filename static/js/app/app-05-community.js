@@ -4088,6 +4088,7 @@
       document.body.classList.toggle("is-limited-member", !canFull && !canGen);
       if (typeof applyAppVersionLabelLocalTime === "function") applyAppVersionLabelLocalTime();
       if (typeof refreshMassSectionMediaUi === "function") refreshMassSectionMediaUi();
+      if (typeof loadRiteMediaLinks === "function") void loadRiteMediaLinks();
 
       const flowPage = $("flow-page");
       if (flowPage) flowPage.classList.toggle("is-readonly", !canGen);

@@ -1260,10 +1260,62 @@
     initHymnBodyAlignUi();
     initHymnSectionLabelsToggle();
     initCollectionCurrencyUi();
+    function syncSimbangGabiField() {
+      const field = $("flow-simbang-gabi-field");
+      const sel = $("flow-simbang-gabi");
+      const dateEl = $("mass-date");
+      if (!field || !sel || !dateEl) return;
+      const d = String(dateEl.value || "").trim();
+      const inRange = simbangGabiDateInRange(d);
+      field.hidden = !inRange;
+      if (!inRange) {
+        if (sel.value) sel.value = "";
+        if (typeof refreshVerbumSelect === "function") refreshVerbumSelect(sel);
+        updateSimbangGabiHint();
+        return;
+      }
+      const day = parseInt(d.slice(8, 10), 10);
+      Array.prototype.forEach.call(sel.options, (opt) => {
+        if (opt.value === "dawn") opt.disabled = day < 16;
+        if (opt.value === "evening") opt.disabled = day > 23;
+      });
+      const picked = sel.options[sel.selectedIndex];
+      if (picked && picked.disabled) sel.value = "";
+      if (typeof refreshVerbumSelect === "function") refreshVerbumSelect(sel);
+      updateSimbangGabiHint();
+    }
+
+    function updateSimbangGabiHint() {
+      const hint = $("flow-simbang-gabi-hint");
+      if (!hint) return;
+      const dateEl = $("mass-date");
+      const d = dateEl ? String(dateEl.value || "").trim() : "";
+      const mode = currentSimbangGabi(d);
+      const info = (window.__mwPreviewData && window.__mwPreviewData.simbang_gabi) || null;
+      if (!mode || !info || info.schedule !== mode || info.mass_date !== d) {
+        hint.hidden = true;
+        hint.textContent = "";
+        return;
+      }
+      hint.textContent = "Night " + info.night + " of 9 · " + info.readings_note;
+      hint.hidden = false;
+    }
+    window.syncSimbangGabiField = syncSimbangGabiField;
+
     $("mass-date").addEventListener("change", () => {
+      syncSimbangGabiField();
       if (!massDraftRestoring) loadFlowData(true);
       renderMassSummarySidebar();
     });
+    if ($("flow-simbang-gabi")) {
+      $("flow-simbang-gabi").addEventListener("change", () => {
+        updateSimbangGabiHint();
+        if (!massDraftRestoring) loadFlowData(true);
+        renderMassSummarySidebar();
+      });
+    }
+    document.addEventListener("mw:preview", updateSimbangGabiHint);
+    syncSimbangGabiField();
     $("btn-generate-flow").addEventListener("click", async () => {
       $("btn-generate-flow").disabled = true;
       await runFullMassGenerate({ setStatus: setFlowStatus, autoDownloadPptx: true });
